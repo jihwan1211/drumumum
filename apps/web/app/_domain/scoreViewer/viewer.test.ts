@@ -1,0 +1,239 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { JSDOM } from "jsdom";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { useBarLoop } from "./hooks/useBarLoop";
+import { usePlayback } from "./hooks/usePlayback";
+import { formatTime } from "./utils/formatTime";
+import { notesAtStep } from "./utils/rhythm";
+import HelpView from "./view/HelpView";
+import StaffView from "./view/StaffView";
+import ToolbarView from "./view/ToolbarView";
+
+const dom = new JSDOM('<div id="root"></div>');
+const document = dom.window.document;
+Object.assign(globalThis, {
+  window: dom.window,
+  document,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
+const container = document.getElementById("root")!;
+const bars = [["K", "K", "K", "K"]];
+
+test("박자별 동시 타격, 빈 스텝과 반복 경계를 계산한다", () => {
+  const pattern = [["HK H", "S T F K", "K", "O H"]];
+  assert.deepEqual(notesAtStep(pattern, 0), ["H", "K"]);
+  assert.deepEqual(notesAtStep(pattern, 1), []);
+  assert.deepEqual(notesAtStep(pattern, 2), ["H"]);
+  assert.deepEqual(notesAtStep(pattern, 6), ["F"]);
+  assert.deepEqual(notesAtStep(pattern, 11), []);
+  assert.deepEqual(notesAtStep(pattern, 16), ["H", "K"]);
+  assert.equal(formatTime(65.9), "01:05");
+});
+
+test("모바일 두 번째 오선에서도 실제 마디 번호를 전달한다", () => {
+  const root = createRoot(container);
+  const selections: number[] = [];
+  act(() =>
+    root.render(
+      createElement(StaffView, {
+        bars,
+        row: 1,
+        compact: true,
+        offset: 2,
+        playbackPosition: 6,
+        last: true,
+        selection: { mode: "off" },
+        onSelectBar: (bar) => selections.push(bar),
+      }),
+    ),
+  );
+  const button = container.querySelector('[role="button"]')!;
+  assert.equal(button.getAttribute("aria-label"), "7마디로 이동");
+  assert.ok(button.querySelector(".cursor"));
+  for (const key of ["Escape", "Enter", " "])
+    button.dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key, bubbles: true }),
+    );
+  assert.deepEqual(selections, [6, 6]);
+  act(() => root.unmount());
+});
+
+test("재생 위치, 일시정지, 반복, 종료 및 오디오 정리", () => {
+  let time = 0,
+    connections = 0,
+    closed = false;
+  let frame: FrameRequestCallback | undefined;
+  const param = { setValueAtTime() {}, exponentialRampToValueAtTime() {} };
+  const frequencies: number[] = [];
+  const pattern = [
+    ...bars,
+    ["T", "T", "T", "T"],
+    ["F", "F", "F", "F"],
+    ...bars,
+  ];
+  class AudioStub {
+    destination = "speaker";
+    get currentTime() {
+      return time;
+    }
+    resume() {}
+    close() {
+      closed = true;
+    }
+    createGain() {
+      return {
+        gain: param,
+        connect(target: unknown) {
+          if (target === "speaker") connections++;
+        },
+        disconnect() {
+          connections--;
+        },
+      };
+    }
+    createOscillator() {
+      return {
+        frequency: {
+          ...param,
+          exponentialRampToValueAtTime(hz: number) {
+            frequencies.push(hz);
+          },
+        },
+        start() {},
+        stop() {},
+        connect() {},
+      };
+    }
+  }
+  Object.assign(globalThis, {
+    AudioContext: AudioStub,
+    requestAnimationFrame: (callback: FrameRequestCallback) => {
+      frame = callback;
+      return 1;
+    },
+    cancelAnimationFrame: () => {
+      frame = undefined;
+    },
+  });
+  let playback!: ReturnType<typeof usePlayback>;
+  function Probe() {
+    playback = usePlayback(pattern, 120);
+    return null;
+  }
+  const root = createRoot(container);
+  act(() => root.render(createElement(Probe)));
+  assert.equal(playback.playbackPosition, -1);
+  act(() => playback.seek(0.25));
+  act(() => playback.togglePlayback());
+  function advance(seconds: number) {
+    time += seconds;
+    const tick = frame;
+    frame = undefined;
+    assert.ok(tick);
+    act(() => tick(time * 1000));
+  }
+  advance(0.54);
+  assert.equal(playback.playbackPosition, 0.5);
+  act(() => playback.changeBpm(60));
+  assert.equal(playback.playbackPosition, 0.5);
+  assert.equal(playback.secondsPerBar, 4);
+  advance(1.04);
+  assert.ok(Math.abs(playback.playbackPosition - 0.75) < 0.001);
+  act(() => playback.changeBpm(120));
+  act(() => playback.seek(0.5));
+  act(() => playback.togglePlayback());
+  assert.equal(frame, undefined);
+  assert.equal(connections, 0);
+  act(() => playback.beginLoop());
+  act(() => playback.selectBar(0));
+  act(() => playback.selectBar(0));
+  act(() => playback.seek(0.5));
+  act(() => playback.togglePlayback());
+  advance(1.54);
+  assert.ok(Math.abs(playback.playbackPosition - 0.25) < 0.001);
+  act(() => playback.clearLoop());
+  act(() => playback.beginLoop());
+  act(() => playback.selectBar(1));
+  act(() => playback.selectBar(2));
+  frequencies.length = 0;
+  act(() => playback.seek(2.75));
+  advance(0.5);
+  // Last floor tom, then the high tom from the start of the loop, not the next kick.
+  assert.deepEqual(frequencies, [96, 160]);
+  advance(0.1);
+  assert.ok(Math.abs(playback.playbackPosition - 1.03) < 0.001);
+  act(() => playback.clearLoop());
+  advance(6.1);
+  assert.equal(playback.running, false);
+  assert.equal(playback.playbackPosition, -1);
+  assert.equal(frame, undefined);
+  act(() => playback.togglePlayback());
+  act(() => root.unmount());
+  assert.equal(connections, 0);
+  assert.equal(closed, true);
+  assert.equal(frame, undefined);
+});
+
+test("도움말은 악보 읽는 법과 범례만 제공한다", () => {
+  const root = createRoot(container);
+  act(() => root.render(createElement(HelpView)));
+  assert.equal(container.querySelector("button")?.textContent, "악보 읽는 법");
+  assert.equal(container.querySelectorAll("dialog .legend svg").length, 8);
+  assert.doesNotMatch(container.textContent ?? "", /채보 기준/);
+  act(() => root.unmount());
+});
+
+test("도구 모음에는 전체 화면과 인쇄만 제공한다", () => {
+  const root = createRoot(container);
+  const actions: string[] = [];
+  act(() =>
+    root.render(
+      createElement(ToolbarView, {
+        levels: [],
+        level: 0,
+        full: false,
+        onSelectLevel: () => {},
+        onToggleFullscreen: () => actions.push("전체 화면"),
+        onPrint: () => actions.push("인쇄"),
+      }),
+    ),
+  );
+  const buttons =
+    container.querySelectorAll<HTMLButtonElement>(".tools button");
+  buttons.forEach((button) => button.click());
+  assert.equal(buttons.length, 2);
+  assert.deepEqual(actions, ["전체 화면", "인쇄"]);
+  act(() => root.unmount());
+});
+
+test("역순 마디 선택과 범위 밖 이동", () => {
+  let loop!: ReturnType<typeof useBarLoop>;
+  const positions: number[] = [];
+  function Probe() {
+    loop = useBarLoop((n) => positions.push(n));
+    return null;
+  }
+  const root = createRoot(container);
+  act(() => root.render(createElement(Probe)));
+  act(() => loop.begin());
+  act(() => loop.selectBar(5));
+  act(() => loop.selectBar(2));
+  assert.deepEqual(loop.range, { start: 2, end: 6 });
+  assert.deepEqual(positions, [2]);
+  act(() => loop.selectBar(2));
+  assert.deepEqual(loop.selection, { mode: "selecting", anchor: 2 });
+  assert.equal(loop.range, null);
+  act(() => loop.selectBar(4));
+  assert.deepEqual(loop.range, { start: 2, end: 5 });
+  act(() => loop.selectBar(7));
+  assert.deepEqual(loop.selection, { mode: "selecting", anchor: 7 });
+  act(() => loop.selectBar(5));
+  assert.deepEqual(loop.range, { start: 5, end: 8 });
+  act(() => loop.seek(5.9));
+  assert.equal(loop.selection.mode, "active");
+  act(() => loop.seek(8));
+  assert.equal(loop.range, null);
+  act(() => root.unmount());
+});

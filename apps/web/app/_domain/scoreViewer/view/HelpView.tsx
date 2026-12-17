@@ -1,0 +1,60 @@
+"use client";
+import { BookOpen, X } from "lucide-react";
+import { useRef } from "react";
+import { STAFF_LINE_YS } from "../constants";
+import type { DrumCode } from "../types";
+import { drumCode } from "../utils/drumCode";
+import HeadView from "./HeadView";
+
+const names: Record<DrumCode, string> = {
+  H: "닫힌 하이햇",
+  O: "열린 하이햇",
+  C: "크래시",
+  S: "스네어",
+  G: "고스트 노트",
+  T: "하이 탐",
+  F: "플로어 탐",
+  K: "킥",
+};
+
+export default function HelpView() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button className="guide" onClick={() => dialog.current?.showModal()}>
+        <BookOpen />
+        악보 읽는 법
+      </button>
+
+      <dialog aria-labelledby="help-title" ref={dialog}>
+        <h2 id="help-title">
+          악보 읽는 법
+          <button
+            aria-label="닫기"
+            title="닫기"
+            onClick={() => dialog.current?.close()}
+          >
+            <X />
+          </button>
+        </h2>
+        <p>
+          왼쪽부터 한 마디에 네 박씩 읽습니다. 세로로 겹친 음은 동시에
+          연주합니다. 마디를 누르면 재생 위치가 이동합니다.
+        </p>
+        <div className="legend">
+          {Object.entries(names).map(([code, title]) => (
+            <div key={code}>
+              <svg viewBox="0 0 46 90">
+                {STAFF_LINE_YS.map((y) => (
+                  <path key={y} d={`M0 ${y}H46`} stroke="currentColor" />
+                ))}
+                <HeadView code={drumCode(code)} x={23} />
+              </svg>
+              {title}
+            </div>
+          ))}
+        </div>
+      </dialog>
+    </>
+  );
+}

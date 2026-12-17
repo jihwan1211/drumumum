@@ -1,0 +1,22 @@
+{
+  "name": "drumrumrum",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --filter @drumrumrum/web dev",
+    "start": "pnpm dev",
+    "build": "pnpm -r run build",
+    "test": "pnpm -r run test",
+    "typecheck": "pnpm -r run typecheck",
+    "test:browser": "pnpm --filter @drumrumrum/web test:browser",
+    "check": "biome check .",
+    "check:fix": "biome check --write .",
+    "lint": "biome lint .",
+    "format": "biome format --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
+  },
+  "packageManager": "pnpm@10.33.0"
+}
