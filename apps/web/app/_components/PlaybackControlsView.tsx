@@ -1,6 +1,6 @@
 import { Pause, Play, Repeat, SkipBack, Timer } from "lucide-react";
 import type { LoopSelection } from "../types";
-import { formatTime } from "../utils/formatTime";
+import { formatTime } from "../_utils/formatTime";
 import LoopBannerView from "./LoopBannerView";
 import TempoView from "./TempoView";
 
@@ -40,7 +40,9 @@ export default function PlaybackControlsView({
   const range = selection.mode === "active" ? selection.range : null;
   return (
     <aside>
-      {selection.mode !== "off" && <LoopBannerView selection={selection} />}
+      {selection.mode !== "off" && (
+        <LoopBannerView selection={selection} onClearLoop={onClearLoop} />
+      )}
       <button
         title={range ? "반복 구간 처음으로" : "처음으로"}
         onClick={() => onSeek(range?.start ?? 0)}

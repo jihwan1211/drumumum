@@ -1,11 +1,11 @@
-import type { BarRange, Bars } from "../types";
-import { notesAtStep, STEPS_PER_BAR, STEPS_PER_BEAT } from "../utils/rhythm";
+import type { BarRange, Bars } from "../../types";
+import { notesAtStep, STEPS_PER_BAR, STEPS_PER_BEAT } from "../rhythm";
 import { scheduleSound } from "./scheduleSound";
 
 const LOOKAHEAD_SECONDS = 0.1;
 const START_DELAY_SECONDS = 0.04;
 interface Options {
-  bars: Bars;
+  getBars: () => Bars;
   secondsPerBar: number;
   startBar: number;
   loop: BarRange | null;
@@ -16,7 +16,7 @@ interface Options {
 export function startPlayback(
   ctx: AudioContext,
   {
-    bars,
+    getBars,
     secondsPerBar,
     startBar,
     loop,
@@ -37,11 +37,13 @@ export function startPlayback(
     const length = (loop.end - loop.start) * unitsPerBar;
     return first + ((value - first) % length);
   };
-  const totalSteps = bars.length * STEPS_PER_BAR;
+  const totalSteps = getBars().length * STEPS_PER_BAR;
   let step = Math.ceil(startBar * STEPS_PER_BAR);
   let frame: number | undefined;
 
   const update = () => {
+    // A new round keeps the opening groove, so lookahead stays on the same clock.
+    const bars = getBars();
     const now = ctx.currentTime;
     const position = (now - startTime) / secondsPerBar;
     if (position >= bars.length && !loop) {

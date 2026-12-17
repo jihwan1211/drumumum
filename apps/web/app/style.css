@@ -75,7 +75,7 @@ nav {
   color: var(--purple);
   transform: rotate(-10deg);
 }
-nav b {
+nav a[aria-current] {
   line-height: 70px;
   border-bottom: 3px solid;
   color: var(--purple);
@@ -384,8 +384,8 @@ dialog p {
     margin-right: auto;
     gap: 4px;
   }
-  nav b {
-    display: none;
+  nav a[aria-current] {
+    line-height: 57px;
   }
   .guide {
     margin: 0;
@@ -551,7 +551,6 @@ dialog p {
     bottom: calc(100% + 8px);
     right: 0;
     padding: 10px 15px;
-    pointer-events: none;
     border-radius: 13px;
     background: #302650;
     color: white;
@@ -559,7 +558,107 @@ dialog p {
     font-size: 13px;
     white-space: nowrap;
   }
+  div.loop-banner {
+    pointer-events: none;
+  }
+  button.loop-banner:hover {
+    background: var(--purple);
+  }
   main:has(+ aside .loop-banner) {
     padding-bottom: 184px;
+  }
+}
+
+nav a {
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  font-weight: 700;
+}
+nav a:hover {
+  color: var(--purple);
+}
+.exercise {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.exercise .part {
+  margin-right: auto;
+}
+.exercise button {
+  font-size: 13px;
+  padding: 6px 10px;
+  color: var(--purple);
+  border: 1px solid var(--edge);
+}
+.exercise button[aria-pressed="true"] {
+  background: var(--purple);
+  color: white;
+}
+@media screen and (max-width: 810px) {
+  .exercise button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .exercise .part {
+    width: 100%;
+  }
+  .logo {
+    font-size: 17px;
+  }
+  .logo svg {
+    width: 23px;
+  }
+  .guide {
+    padding: 4px;
+  }
+}
+@media print {
+  section:has(.exercise) {
+    margin-bottom: 2mm;
+  }
+  .exercise {
+    margin-bottom: 0;
+  }
+  .exercise button {
+    display: none;
+  }
+}
+.tools .practice-option {
+  border: 1px solid var(--edge);
+  background: white;
+  margin-right: 8px;
+}
+.tools .practice-option:hover {
+  background: #ede8ff;
+}
+.tools .practice-option[aria-pressed="true"] {
+  background: var(--purple);
+  color: white;
+}
+.practice-option span {
+  font-weight: 850;
+  letter-spacing: -0.04em;
+}
+@media screen and (max-width: 510px) {
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tools .practice-option {
+    margin-right: 0;
+    gap: 4px;
+  }
+  .toolbar:has(.practice-option) .levels,
+  .tools:has(.practice-option) {
+    width: 100%;
+    gap: 6px;
+  }
+  .toolbar:has(.practice-option) .levels button,
+  .tools .practice-option {
+    flex: 1;
   }
 }

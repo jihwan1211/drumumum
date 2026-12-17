@@ -1,12 +1,11 @@
 "use client";
-import { useCallback, useState } from "react";
-import { useFullscreen } from "../hooks/useFullscreen";
-import { usePlayback } from "../hooks/usePlayback";
-import { usePlaybackAutoScroll } from "../hooks/usePlaybackAutoScroll";
+import { useCallback, useState, useMemo } from "react";
+import { useFullscreen } from "../../../_hooks/useFullscreen";
+import { useScorePlayback } from "../../../_hooks/useScorePlayback";
+import PlaybackControlsView from "../../../_components/PlaybackControlsView";
+import ScoreView from "../../../_components/ScoreView";
+import ToolbarView from "../../../_components/ToolbarView";
 import type { Song } from "../types";
-import PlaybackControlsView from "../view/PlaybackControlsView";
-import ScoreView from "../view/ScoreView";
-import ToolbarView from "../view/ToolbarView";
 
 function printScore() {
   window.print();
@@ -14,11 +13,11 @@ function printScore() {
 export default function ScoreViewerController({ song }: { song: Song }) {
   const [level, setLevel] = useState(1);
   const { full, toggleFullscreen } = useFullscreen();
-  const { bars } = song.levels[level];
-  const playback = usePlayback(bars, song.bpm);
-  usePlaybackAutoScroll(
-    playback.selection.mode === "selecting" ? -1 : playback.playbackPosition,
-    playback.selection.mode === "active",
+  const { name, bars } = song.levels[level];
+  const { scoreProps, controlsProps } = useScorePlayback(bars, song.bpm);
+  const rows = useMemo(
+    () => song.parts.map((part) => ({ part })),
+    [song.parts],
   );
   const selectLevel = useCallback((index: number) => setLevel(index), []);
   return (
@@ -33,29 +32,19 @@ export default function ScoreViewerController({ song }: { song: Song }) {
           onPrint={printScore}
         />
         <ScoreView
-          song={song}
-          level={level}
-          playbackPosition={playback.playbackPosition}
-          selection={playback.selection}
-          onSelectBar={playback.selectBar}
+          title={song.title}
+          artist={song.artist}
+          bpm={song.bpm}
+          subtitle={
+            <>
+              Pop Rock <span>·</span> {name}
+            </>
+          }
+          rows={rows}
+          {...scoreProps}
         />
       </main>
-      <PlaybackControlsView
-        position={Math.max(0, playback.playbackPosition)}
-        total={bars.length}
-        secondsPerBar={playback.secondsPerBar}
-        running={playback.running}
-        bpm={playback.bpm}
-        originalBpm={song.bpm}
-        selection={playback.selection}
-        metronome={playback.metronome}
-        onSeek={playback.seek}
-        onTogglePlayback={playback.togglePlayback}
-        onChangeBpm={playback.changeBpm}
-        onBeginLoop={playback.beginLoop}
-        onClearLoop={playback.clearLoop}
-        onToggleMetronome={playback.toggleMetronome}
-      />
+      <PlaybackControlsView {...controlsProps} />
     </>
   );
 }

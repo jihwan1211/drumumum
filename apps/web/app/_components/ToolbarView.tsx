@@ -1,9 +1,9 @@
 import { Maximize, Minimize, Printer } from "lucide-react";
-import { memo } from "react";
-import type { Song } from "../types";
+import { memo, type ReactNode } from "react";
 
 interface Props {
-  levels: Song["levels"];
+  children?: ReactNode;
+  levels: { name: string }[];
   level: number;
   full: boolean;
   onSelectLevel: (index: number) => void;
@@ -17,6 +17,7 @@ export default memo(function ToolbarView({
   onSelectLevel,
   onToggleFullscreen,
   onPrint,
+  children,
 }: Props) {
   return (
     <div className="toolbar">
@@ -28,9 +29,9 @@ export default memo(function ToolbarView({
             onClick={() => onSelectLevel(i)}
           >
             <i>
-              {[0, 1, 2].map((k) => (
+              {levels.map((item, k) => (
                 <em
-                  key={k}
+                  key={item.name}
                   style={{ height: 6 + 4 * k, opacity: k <= i ? 1 : 0.25 }}
                 />
               ))}
@@ -40,6 +41,7 @@ export default memo(function ToolbarView({
         ))}
       </div>
       <div className="tools">
+        {children}
         <button
           className="full"
           title="전체 화면 전환"

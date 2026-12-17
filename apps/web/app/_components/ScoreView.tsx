@@ -1,45 +1,56 @@
+import type { ReactNode } from "react";
 import { Music2 } from "lucide-react";
 import { BARS_PER_ROW } from "../constants";
-import type { LoopSelection, Song } from "../types";
+import type { Bars, Hand, LoopSelection } from "../types";
 import ScoreRowView from "./ScoreRowView";
 
-export default function ScoreView({
-  song,
-  level,
-  selection,
-  playbackPosition,
-  onSelectBar,
-}: {
-  song: Song;
-  level: number;
+interface Props {
+  title: string;
+  artist: string;
+  bpm: number;
+  subtitle: ReactNode;
+  bars: Bars;
+  rows: Array<{ part: string; heading?: ReactNode }>;
+  hands?: Hand[][][];
   selection: LoopSelection;
   playbackPosition: number;
   onSelectBar: (index: number) => void;
-}) {
-  const { name, bars } = song.levels[level];
+}
+export default function ScoreView({
+  title,
+  artist,
+  bpm,
+  subtitle,
+  bars,
+  rows,
+  hands,
+  selection,
+  playbackPosition,
+  onSelectBar,
+}: Props) {
   const currentRow = Math.floor(playbackPosition / BARS_PER_ROW);
   return (
     <div className="scroll">
       <article>
         <div className="heading">
-          <h1>{song.title}</h1>
-          <p>{song.artist}</p>
+          <h1>{title}</h1>
+          <p>{artist}</p>
           <strong>
-            <Music2 fill="currentColor" size={20} /> = {song.bpm}
+            <Music2 fill="currentColor" size={20} /> = {bpm}
           </strong>
-          <small>
-            Pop Rock <span>·</span> {name}
-          </small>
+          <small>{subtitle}</small>
         </div>
 
-        {song.parts.map((part, i) => (
+        {rows.map(({ part, heading }, i) => (
           <ScoreRowView
             key={i}
             part={part}
+            hands={hands}
+            heading={heading}
             i={i}
             bars={bars}
             playbackPosition={currentRow === i ? playbackPosition : -1}
-            last={i === song.parts.length - 1}
+            last={i === rows.length - 1}
             selection={selection}
             onSelectBar={onSelectBar}
           />

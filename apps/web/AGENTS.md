@@ -30,21 +30,62 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## 2. 기능별 구성과 역할
 
+### 폴더 구조
+
 ```text
 app/
-  page.tsx
   layout.tsx
-  _domain/scoreViewer/
-    controller/ScoreViewerController.tsx
-    view/StaffView.tsx
-    view/PlaybackControlsView.tsx
-    hooks/usePlayback.ts
-    hooks/useFullscreen.ts
-    utils/formatTime.ts
-    types.ts
+  page.tsx
+  fills/page.tsx
+  _domain/
+    scoreViewer/
+      controller/ScoreViewerController.tsx
+      types.ts
+    fills/
+      controller/FillsController.tsx
+      view/PracticeOptionsView.tsx
+      view/ExerciseHeaderView.tsx
+      utils/exerciseLoops.ts
+      utils/fillHands.ts
+      utils/shuffleFills.ts
+      practice.ts
+      types.ts
+      fills.test.ts
+  _components/
+    ScoreView.tsx
+    ScoreRowView.tsx
+    StaffView.tsx
+    ToolbarView.tsx
+    PlaybackControlsView.tsx
+  _hooks/
+    useScorePlayback.ts
+    usePlayback.ts
+    useBarLoop.ts
+  _utils/
+    audio/
+    rhythm.ts
+    formatTime.ts
+  types.ts
+  constants.ts
+  viewer.test.ts
 ```
 
-위 트리는 배치 예시다. 기능에 필요한 파일만 만든다. 정적 표시에는 View 하나로 충분하다.
+- 라우트 폴더는 URL 구조를 따른다. 예를 들어 `app/fills/page.tsx`는 `/fills`의 서버 진입점으로, 연습 데이터를 준비하고 `FillsController`와 공통 내비게이션을 조합한다.
+- 기능 구현은 `app/_domain/<기능명>/`에 모은다. 기능 전용 데이터, 타입, 상수, 테스트도 해당 도메인에 둔다. 위 트리는 주요 파일만 보여 준다. `controller/`, `view/`, `hooks/`, `utils/`는 필요할 때만 만들고, 정적 표시에는 View 하나로 충분하다.
+- 여러 도메인이 공유하는 View는 `app/_components/`, 훅은 `app/_hooks/`, 유틸은 `app/_utils/`에 둔다. 공통 타입과 상수는 각각 `app/types.ts`, `app/constants.ts`에 둔다.
+
+### 도메인 간 의존성
+
+- **도메인 간 직접 import를 금지한다.** `_domain/fills`와 `_domain/scoreViewer`는 서로의 Controller, View, 훅, 유틸, 데이터, 타입, 상수를 가져올 수 없다. `import type`에도 같은 규칙을 적용하며 경로 별칭이나 재수출로 우회하지 않는다.
+- 각 도메인은 자신의 코드와 공통 코드를 사용할 수 있다. 공통 코드는 `_domain`에 의존하지 않는다. 여러 도메인의 화면을 함께 배치해야 하면 Page에서 조합한다.
+
+### 공통 컴포넌트 분리 기준
+
+- 한 도메인에서만 쓰는 View는 해당 도메인의 `view/`에 둔다. 두 개 이상의 도메인에서 실제로 사용하고 표시 방식이나 상호작용이 같은 이유로 함께 바뀔 때 공통 View로 옮긴다.
+- 레이아웃만 같다면 공통 View에 `children`이나 이름이 있는 슬롯을 둔다. 예를 들어 `FillsController`는 `ToolbarView`의 `children`으로 `PracticeOptionsView`를 넣고, 각 행의 `heading`으로 `ExerciseHeaderView`를 전달한다.
+- 공통 View에 `isFillPractice` 같은 도메인 판별 플래그를 추가하지 않는다. 손 순서 계산, 랜덤 필인 교체, 난이도 변경 시 재생 초기화는 필인 도메인에서 처리한다. UI 구조나 조작 방식이 독립적으로 바뀌면 도메인별 View로 분리한다.
+
+### 역할별 책임
 
 | 역할       | 맡는 일                                                                                                 | 분리할 일                                                |
 | ---------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
@@ -60,7 +101,7 @@ app/
 - 컴포넌트 내부에서 함수를 작성할 때는 `function` 키워드 대신 `const` 화살표 함수를 사용한다.
 - View에는 필요한 값과 `onSeek(barIndex)`, `onPlay()` 같은 콜백만 전달한다. 전체 훅 반환값이나 상태 setter를 그대로 넘기지 않는다.
 - 타이머, 이벤트 리스너, 애니메이션 프레임, 오디오 연결은 생성한 훅이 정리한다. 의존성이 바뀌거나 컴포넌트가 해제될 때 중복 실행과 누수가 없도록 한다.
-- 여러 기능에서 같은 정책을 실제로 공유할 때 `app/_components`, `app/_hooks`, `app/_utils`로 옮긴다. 향후 클라이언트 API 연동이 생기면 해당 기능의 `hooks/api`에 조회·변경 훅을 둔다. 미리 빈 모듈이나 라이브러리를 추가하지 않는다.
+- 향후 클라이언트 API 연동이 생기면 해당 기능의 `hooks/api`에 조회·변경 훅을 둔다. 미리 빈 모듈이나 라이브러리를 추가하지 않는다.
 
 ## 3. 책임을 나누는 판단 기준
 
@@ -68,8 +109,8 @@ app/
 
 예를 들어 악보에서 마디를 선택하면 다음 순서로 처리한다.
 
-1. `StaffView`는 클릭과 키보드 입력을 같은 `onSeek(barIndex)` 이벤트로 전달한다.
-2. `ScoreViewerController`는 `usePlayback`을 한 번 호출해 얻은 `seek`를 악보와 재생 바에 연결한다.
+1. `StaffView`는 클릭과 키보드 입력을 같은 `onSelectBar(barIndex)` 이벤트로 전달한다.
+2. `ScoreViewerController`는 `useScorePlayback`을 한 번 호출해 악보에는 `onSelectBar`, 재생 바에는 `onSeek`를 연결한다.
 3. `usePlayback`은 재생 위치와 예약된 오디오를 갱신한다. 재생 위치를 두 View가 공유하므로 악보 커서와 재생 바가 함께 움직인다.
 
 이 구조에서 음표 모양 변경은 View, 재생 타이밍 변경은 Hook, 난이도 변경 시 재생 위치 유지 여부는 Controller에서 다룬다.

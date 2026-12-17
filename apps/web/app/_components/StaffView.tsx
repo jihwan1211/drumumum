@@ -1,9 +1,10 @@
 import { BARS_PER_ROW, BEATS_PER_BAR, STAFF_LINE_YS } from "../constants";
-import type { Bars, LoopSelection } from "../types";
+import type { Bars, Hand, LoopSelection } from "../types";
 import BeatView from "./BeatView";
 
 export default function StaffView({
   row,
+  hands,
   bars,
   selection,
   playbackPosition,
@@ -13,6 +14,7 @@ export default function StaffView({
   offset = 0,
 }: {
   row: number;
+  hands?: Hand[][][];
   bars: Bars;
   selection: LoopSelection;
   playbackPosition: number;
@@ -61,14 +63,21 @@ export default function StaffView({
         const selecting = selection.mode !== "off";
         const highlighted =
           selection.mode === "active"
-            ? n >= selection.range.start && n < selection.range.end
+            ? n + 1 > selection.range.start && n < selection.range.end
             : selecting && selection.anchor === n;
+        const shadeStart =
+          highlighted &&
+          selection.mode === "active" &&
+          selection.range.start > n
+            ? 11 + (selection.range.start - n) * (w - 12)
+            : 0;
         const selected = playbackPosition >= n && playbackPosition < n + 1;
         return (
           <g
             key={n}
             transform={`translate(${margin + w * i} 0)`}
             className="measure"
+            pointerEvents="all"
             data-loop={highlighted || undefined}
             onClick={() => onSelectBar(n)}
             role="button"
@@ -85,7 +94,8 @@ export default function StaffView({
           >
             <rect
               className="shade"
-              width={w}
+              x={shadeStart}
+              width={w - shadeStart}
               height="90"
               rx="4"
               fill={selected ? "#7854ff18" : "transparent"}
@@ -97,6 +107,7 @@ export default function StaffView({
               <BeatView
                 key={j}
                 value={beat}
+                hands={hands?.[n][j]}
                 start={17 + (j * (w - 12)) / BEATS_PER_BAR}
                 width={(w - 12) / BEATS_PER_BAR}
               />

@@ -1,10 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { startPlayback } from "../audio/startPlayback";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
+import { startPlayback } from "../_utils/audio/startPlayback";
 import { BEATS_PER_BAR } from "../constants";
 import type { Bars } from "../types";
 import { useBarLoop } from "./useBarLoop";
 
-export function usePlayback(bars: Bars, originalBpm: number) {
+export function usePlayback(
+  bars: Bars,
+  originalBpm: number,
+  onRound?: () => void,
+) {
   const [running, setRunning] = useState(false);
   const [bpm, setBpm] = useState(originalBpm);
   const [metronome, setMetronome] = useState(false);
@@ -23,6 +33,15 @@ export function usePlayback(bars: Bars, originalBpm: number) {
 
   const barLoop = useBarLoop(moveTo);
   const loop = barLoop.range;
+  const repeatScore = !!onRound && !loop;
+  const total = bars.length;
+  const getBars = useEffectEvent(() => bars);
+  const nextRound = useEffectEvent(() => onRound?.());
+  const resetPlayback = useCallback(() => {
+    setRunning(false);
+    barLoop.clear();
+    moveTo(0);
+  }, [barLoop.clear, moveTo]);
   useEffect(
     () => () => {
       void audio.current?.close();
@@ -34,12 +53,13 @@ export function usePlayback(bars: Bars, originalBpm: number) {
   useEffect(() => {
     if (!running || !audio.current) return;
     return startPlayback(audio.current, {
-      bars,
+      getBars,
       secondsPerBar,
       startBar: resumeAt.current,
-      loop,
+      loop: repeatScore ? { start: 0, end: total } : loop,
       metronome,
       onPosition(position) {
+        if (repeatScore && position < resumeAt.current) nextRound();
         resumeAt.current = position;
         setPlaybackPosition(position);
       },
@@ -49,7 +69,15 @@ export function usePlayback(bars: Bars, originalBpm: number) {
         setRunning(false);
       },
     });
-  }, [running, bars, secondsPerBar, loop, metronome, seekVersion]);
+  }, [
+    running,
+    total,
+    repeatScore,
+    secondsPerBar,
+    loop,
+    metronome,
+    seekVersion,
+  ]);
 
   const togglePlayback = () => {
     if (!running) {
@@ -69,7 +97,9 @@ export function usePlayback(bars: Bars, originalBpm: number) {
     seek: barLoop.seek,
     selectBar: barLoop.selectBar,
     togglePlayback,
+    resetPlayback,
     changeBpm: (value: number) => setBpm(value),
+    toggleLoop: barLoop.toggle,
     beginLoop: barLoop.begin,
     clearLoop: barLoop.clear,
     toggleMetronome: () => setMetronome((value) => !value),

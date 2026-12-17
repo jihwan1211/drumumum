@@ -3,13 +3,13 @@ import test from "node:test";
 import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { useBarLoop } from "./hooks/useBarLoop";
-import { usePlayback } from "./hooks/usePlayback";
-import { formatTime } from "./utils/formatTime";
-import { notesAtStep } from "./utils/rhythm";
-import HelpView from "./view/HelpView";
-import StaffView from "./view/StaffView";
-import ToolbarView from "./view/ToolbarView";
+import { useBarLoop } from "./_hooks/useBarLoop";
+import { usePlayback } from "./_hooks/usePlayback";
+import { formatTime } from "./_utils/formatTime";
+import { notesAtStep } from "./_utils/rhythm";
+import HelpView from "./_components/HelpView";
+import StaffView from "./_components/StaffView";
+import ToolbarView from "./_components/ToolbarView";
 
 const dom = new JSDOM('<div id="root"></div>');
 const document = dom.window.document;
@@ -25,10 +25,10 @@ test("박자별 동시 타격, 빈 스텝과 반복 경계를 계산한다", () 
   const pattern = [["HK H", "S T F K", "K", "O H"]];
   assert.deepEqual(notesAtStep(pattern, 0), ["H", "K"]);
   assert.deepEqual(notesAtStep(pattern, 1), []);
-  assert.deepEqual(notesAtStep(pattern, 2), ["H"]);
-  assert.deepEqual(notesAtStep(pattern, 6), ["F"]);
-  assert.deepEqual(notesAtStep(pattern, 11), []);
-  assert.deepEqual(notesAtStep(pattern, 16), ["H", "K"]);
+  assert.deepEqual(notesAtStep(pattern, 6), ["H"]);
+  assert.deepEqual(notesAtStep(pattern, 18), ["F"]);
+  assert.deepEqual(notesAtStep(pattern, 33), []);
+  assert.deepEqual(notesAtStep(pattern, 48), ["H", "K"]);
   assert.equal(formatTime(65.9), "01:05");
 });
 
@@ -170,6 +170,16 @@ test("재생 위치, 일시정지, 반복, 종료 및 오디오 정리", () => {
   assert.equal(playback.playbackPosition, -1);
   assert.equal(frame, undefined);
   act(() => playback.togglePlayback());
+  act(() => playback.toggleLoop(1, 3));
+  act(() => playback.resetPlayback());
+  assert.equal(playback.running, false);
+  assert.equal(playback.playbackPosition, 0);
+  assert.equal(playback.selection.mode, "off");
+  assert.equal(frame, undefined);
+  assert.equal(connections, 0);
+  act(() => playback.togglePlayback());
+  advance(0.54);
+  assert.ok(Math.abs(playback.playbackPosition - 0.25) < 0.001);
   act(() => root.unmount());
   assert.equal(connections, 0);
   assert.equal(closed, true);
@@ -233,7 +243,29 @@ test("역순 마디 선택과 범위 밖 이동", () => {
   assert.deepEqual(loop.range, { start: 5, end: 8 });
   act(() => loop.seek(5.9));
   assert.equal(loop.selection.mode, "active");
+  act(() => loop.toggle(7.5, 8));
+  assert.deepEqual(loop.range, { start: 7.5, end: 8 });
+  act(() => loop.seek(7.8));
+  const count = positions.length;
+  act(() => loop.toggle(7.5, 8));
+  assert.deepEqual(loop.selection, { mode: "off" });
+  assert.equal(positions.length, count);
+  act(() => loop.toggle(5, 8));
   act(() => loop.seek(8));
   assert.equal(loop.range, null);
   act(() => root.unmount());
+});
+
+test("셋잇단음표는 한 박을 균등하게 나눈다", () => {
+  const pattern = [["S T F", "K", "K", "K"]];
+  assert.deepEqual(
+    Array.from({ length: 12 }, (_, i) => notesAtStep(pattern, i).join(""))
+      .map((hit, i) => (hit ? [i, hit] : null))
+      .filter(Boolean),
+    [
+      [0, "S"],
+      [4, "T"],
+      [8, "F"],
+    ],
+  );
 });

@@ -7,7 +7,7 @@ export function useBarLoop(moveTo: (position: number) => void) {
   const [selection, setSelection] = useState<LoopSelection>(off);
   const range = selection.mode === "active" ? selection.range : null;
   const begin = () => setSelection({ mode: "selecting", anchor: null });
-  const clear = () => setSelection(off);
+  const clear = useCallback(() => setSelection(off), []);
   const seek = useCallback(
     (position: number) => {
       if (range && (position < range.start || position >= range.end))
@@ -15,6 +15,20 @@ export function useBarLoop(moveTo: (position: number) => void) {
       moveTo(position);
     },
     [range, moveTo],
+  );
+  const activate = useCallback(
+    (start: number, end: number) => {
+      setSelection({ mode: "active", range: { start, end } });
+      moveTo(start);
+    },
+    [moveTo],
+  );
+  const toggle = useCallback(
+    (start: number, end: number) => {
+      if (range?.start === start && range.end === end) clear();
+      else activate(start, end);
+    },
+    [range, clear, activate],
   );
   const selectBar = useCallback(
     (bar: number) => {
@@ -28,13 +42,9 @@ export function useBarLoop(moveTo: (position: number) => void) {
       }
       const { anchor } = selection;
       const start = Math.min(anchor, bar);
-      setSelection({
-        mode: "active",
-        range: { start, end: Math.max(anchor, bar) + 1 },
-      });
-      moveTo(start);
+      activate(start, Math.max(anchor, bar) + 1);
     },
-    [selection, seek, moveTo],
+    [selection, seek, activate],
   );
-  return { selection, range, begin, clear, seek, selectBar };
+  return { selection, range, toggle, begin, clear, seek, selectBar };
 }

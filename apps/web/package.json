@@ -5,7 +5,7 @@
     "dev": "next dev --hostname 127.0.0.1 --port 3147",
     "prebuild": "pnpm test",
     "build": "next build",
-    "test": "tsx --test song.test.ts app/_domain/scoreViewer/viewer.test.ts",
+    "test": "tsx --test song.test.ts app/viewer.test.ts app/_domain/fills/fills.test.ts",
     "typecheck": "tsc --noEmit",
     "test:browser": "tsx check.mts",
     "check": "biome check .",

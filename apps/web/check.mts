@@ -1,6 +1,7 @@
-import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
+import { chromium } from "playwright-core";
+
 mkdirSync("../../samples", { recursive: true });
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
@@ -133,14 +134,168 @@ try {
   await measure(3).click();
   assert.equal(await page.locator(".compact [data-loop]").count(), 2);
   await page.screenshot({ path: ".next/mobile-loop.png" });
-  assert.equal(await page.locator(".loop-banner button").count(), 0);
-  await repeat.click();
+  const endLoop = page.getByRole("button", { name: "반복 종료", exact: true });
+  await endLoop.click();
   assert.equal(await repeat.getAttribute("aria-pressed"), "false");
   await repeat.click();
   await measure(2).click();
   await repeat.click();
   assert.equal(await page.locator(".loop-banner").count(), 0);
   assert.equal(await page.locator("[data-loop]").count(), 0);
+  await page.getByRole("link", { name: "필인 연습" }).click();
+  await page.getByRole("heading", { name: "필인 연습" }).waitFor();
+  assert.equal(await tempo.inputValue(), "70");
+  const hands = page.getByRole("button", { name: "손 순서", exact: true });
+  assert.equal(await page.locator(".hand").count(), 0);
+  await hands.click();
+  assert.equal(
+    (await page.locator("#line0 .compact .hand").allTextContents()).join(""),
+    "RLRLRL",
+  );
+  assert.equal(
+    await page
+      .locator("#line0 .compact .measure")
+      .first()
+      .locator(".hand")
+      .count(),
+    0,
+  );
+  await hands.click();
+  assert.equal(await page.locator(".hand").count(), 0);
+  await hands.click();
+  assert.equal(
+    await page.locator(".levels button[aria-pressed=true]").innerText(),
+    "Lv.2",
+  );
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  for (const name of ["Lv.1", "Lv.2", "Lv.3", "Lv.4"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await page.locator("small").filter({ hasText: name }).waitFor();
+    const firstHands = (
+      await page.locator("#line0 .compact .hand").allTextContents()
+    ).join("");
+    if (name === "Lv.1") assert.equal(firstHands, "RRL");
+    if (name === "Lv.3")
+      assert.equal(
+        (await page.locator("#line1 .compact .hand").allTextContents()).join(
+          "",
+        ),
+        "RLRLRL",
+      );
+    const rows = page.locator(".exercise");
+    assert.equal(await rows.count(), 9);
+    assert.deepEqual(
+      await rows.evaluateAll((items) =>
+        items.map((row) =>
+          Array.from(
+            row.querySelectorAll("button"),
+            (button) => button.textContent,
+          ),
+        ),
+      ),
+      Array.from({ length: 9 }, (_, i) => [
+        "한 줄 반복",
+        i < 3 ? "마지막 마디 반복" : "필인만 반복",
+      ]),
+    );
+  }
+  for (const name of ["한 줄 반복", "마지막 마디 반복", "필인만 반복"]) {
+    const button = page.getByRole("button", { name, exact: true }).first();
+    await button.click();
+    assert.equal(await button.getAttribute("aria-pressed"), "true");
+    await button.click();
+    assert.equal(await button.getAttribute("aria-pressed"), "false");
+    assert.equal(await endLoop.count(), 0);
+    assert.equal(await page.locator("[data-loop]").count(), 0);
+  }
+  await page.getByRole("button", { name: "마지막 마디 반복" }).first().click();
+  assert.equal(await position.inputValue(), "3");
+  assert.equal(await page.locator(".compact [data-loop]").count(), 1);
+  await endLoop.waitFor();
+  await page.getByTitle("재생", { exact: true }).click();
+  await waitForBar(3.82, 4);
+  await waitForBar(3, 3.3);
+  await page.getByTitle("일시정지").click();
+  await page
+    .locator("#line3")
+    .getByRole("button", { name: "필인만 반복" })
+    .click();
+  assert.equal(await position.inputValue(), "15");
+  await page.setViewportSize({ width: 1320, height: 900 });
+  await page
+    .locator("#line6")
+    .getByRole("button", { name: "필인만 반복" })
+    .click();
+  assert.equal(await position.inputValue(), "26");
+  assert.equal(await page.locator(".wide [data-loop]").count(), 2);
+  await page.getByRole("button", { name: "한 줄 반복" }).nth(6).click();
+  assert.equal(await position.inputValue(), "24");
+  assert.equal(await page.locator(".wide [data-loop]").count(), 4);
+  await page.getByTitle("재생", { exact: true }).click();
+  await waitForBar(24.1, 25);
+  await endLoop.click();
+  assert.equal(await repeat.getAttribute("aria-pressed"), "false");
+  await waitForBar(24.25, 25);
+  await tempo.fill("85");
+  await tempo.press("Enter");
+  const clickTrack = page.getByTitle("메트로놈");
+  await clickTrack.click();
+  await page.getByRole("button", { name: "한 줄 반복" }).nth(1).click();
+  await waitForBar(4.1, 5);
+  await page.getByRole("button", { name: "Lv.4" }).click();
+  assert.equal(await repeat.getAttribute("aria-pressed"), "true");
+  await page.getByRole("button", { name: "Lv.2" }).click();
+  await page.getByTitle("재생", { exact: true }).waitFor();
+  assert.equal(await position.inputValue(), "0");
+  assert.equal(await repeat.getAttribute("aria-pressed"), "false");
+  assert.equal(await page.locator("[data-loop]").count(), 0);
+  assert.equal(await tempo.inputValue(), "85");
+  assert.equal(await clickTrack.getAttribute("aria-pressed"), "true");
+  await page.getByTitle("재생", { exact: true }).click();
+  await waitForBar(0.1, 1);
+  const shuffle = page.getByRole("button", { name: "랜덤 필인", exact: true });
+  const labels = () => page.locator(".exercise .part").allTextContents();
+  const original = await labels();
+  await shuffle.click();
+  assert.equal(await shuffle.getAttribute("aria-pressed"), "true");
+  await tempo.fill("240");
+  await tempo.press("Enter");
+  await page
+    .locator("#line8")
+    .getByRole("button", { name: "필인만 반복" })
+    .click();
+  await waitForBar(35.6, 36);
+  await waitForBar(34, 34.5);
+  assert.deepEqual(await labels(), original);
+  await endLoop.click();
+  await waitForBar(35.5, 36);
+  await waitForBar(0, 0.6);
+  const changed = await labels();
+  assert.equal(
+    (await page.locator("#line0 .wide .hand").allTextContents()).join(""),
+    "RLRLRLRL",
+  );
+  assert.equal(changed.length, 9);
+  changed.forEach((label, i) => {
+    assert.notEqual(label, original[i]);
+    assert.equal(label.split("→")[0], original[i].split("→")[0]);
+  });
+  await shuffle.click();
+  await page
+    .locator(".wide")
+    .getByLabel("36마디로 이동", { exact: true })
+    .click();
+  await page.getByTitle("재생", { exact: true }).waitFor();
+  assert.deepEqual(await labels(), changed);
+  await page.getByRole("link", { name: "악보 뷰어" }).click();
+  await page.getByRole("heading", { name: "Midnight Drive" }).waitFor();
+  assert.equal(await tempo.inputValue(), "104");
+  assert.equal(await shuffle.count(), 0);
+  assert.equal(await hands.count(), 0);
   assert.deepEqual(errors, []);
   console.log("PASS");
 } finally {

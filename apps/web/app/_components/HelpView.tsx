@@ -3,7 +3,7 @@ import { BookOpen, X } from "lucide-react";
 import { useRef } from "react";
 import { STAFF_LINE_YS } from "../constants";
 import type { DrumCode } from "../types";
-import { drumCode } from "../utils/drumCode";
+import { drumCode } from "../_utils/drumCode";
 import HeadView from "./HeadView";
 
 const names: Record<DrumCode, string> = {
