@@ -23,6 +23,15 @@ mise exec -- pnpm install --frozen-lockfile
 - `pnpm build` 검증 후 정적 빌드. 배포할 폴더는 `apps/web/out`입니다.
 - `pnpm test:browser` 개발 서버 실행 중 Chrome으로 뷰어를 검사하고 루트 samples의 PDF를 갱신합니다.
 
+## Cloudflare Workers 배포
+
+저장소 루트에서 실행합니다. 처음 사용하는 환경에서는 `npx wrangler login`으로 `drumumum` Worker가 있는 계정에 로그인합니다.
+
+- `npx wrangler deploy --dry-run`으로 업로드 없이 빌드와 설정을 확인합니다.
+- `npx wrangler deploy`로 테스트와 정적 빌드를 실행한 뒤 `apps/web/out`을 `drumumum`에 배포합니다. 커밋하지 않은 로컬 변경도 포함됩니다.
+
+Cloudflare Workers Builds에서 Git 자동 배포를 사용하면 루트 디렉터리를 저장소 루트로 두고 배포 명령을 `npx wrangler deploy`로 설정합니다. `wrangler.jsonc`에서 `pnpm build`를 실행하므로 중복 빌드를 피하려면 대시보드의 별도 빌드 명령을 비워 둡니다.
+
 ## 채보 절차
 
 공유 가능한 음원을 운영자가 Astra 6.3에 직접 전달한다. 아래 지시문과 apps/web/app/song.json을 형식 예시로 첨부한다. 결과를 검수한 뒤 apps/web/app/song.json에 반영한다. 현재 버전은 한 곡, 고정 BPM, 4/4박자, 4마디 단위 구간만 표시한다. 원본이 다른 경우 임의로 잘라내지 않는다. 24마디를 넘길 때는 인쇄 미리보기에서 페이지 구성을 확인한다.

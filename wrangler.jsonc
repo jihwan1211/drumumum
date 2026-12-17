@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "drumumum",
+  "compatibility_date": "2026-06-01",
+  "build": {
+    "command": "pnpm build"
+  },
+  "assets": {
+    "directory": "./apps/web/out",
+    "not_found_handling": "404-page"
+  }
+}
