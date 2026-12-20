@@ -27,7 +27,7 @@ export default function PracticeOptionsView({
         type="button"
         className="practice-option"
         aria-pressed={random}
-        title="마지막 마디가 끝나면 필인을 바꿔 처음부터 재생합니다"
+        title="전체 반복으로 첫 마디에 돌아올 때 필인을 바꿉니다"
         onClick={onToggleRandom}
       >
         <Shuffle aria-hidden="true" />

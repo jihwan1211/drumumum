@@ -1,7 +1,21 @@
-import { BARS_PER_ROW, BEATS_PER_BAR } from "../../../constants";
+import { BEATS_PER_BAR } from "../../../constants";
+import { BARS_PER_EXERCISE } from "../constants";
 import type { Practice } from "../types";
 
-// Rotate each length group by a nonzero offset so no row keeps its fill.
+// Fisher–Yates followed by swaps for any fills still in their previous row.
+function shuffleRows(rows: number[], random: () => number) {
+  const sources = rows.slice();
+  for (let i = sources.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [sources[i], sources[j]] = [sources[j], sources[i]];
+  }
+  for (let i = 0; i < rows.length; i++) {
+    if (sources[i] !== rows[i]) continue;
+    const j = (i + 1 + Math.floor(random() * (rows.length - 1))) % rows.length;
+    [sources[i], sources[j]] = [sources[j], sources[i]];
+  }
+  return sources;
+}
 export function shuffleFills(
   song: Practice,
   level: number,
@@ -19,15 +33,15 @@ export function shuffleFills(
   const nextExercises = exercises.slice();
   for (const [length, rows] of groups) {
     if (rows.length < 2) continue;
-    const offset = 1 + Math.floor(random() * (rows.length - 1));
+    const sources = shuffleRows(rows, random);
     rows.forEach((row, i) => {
-      const source = rows[(i + offset) % rows.length];
+      const source = sources[i];
       nextExercises[row] = {
         ...exercises[row],
         title: exercises[source].title,
       };
-      const end = (row + 1) * BARS_PER_ROW;
-      const sourceEnd = (source + 1) * BARS_PER_ROW;
+      const end = (row + 1) * BARS_PER_EXERCISE;
+      const sourceEnd = (source + 1) * BARS_PER_EXERCISE;
       if (length === 0.5) {
         const half = BEATS_PER_BAR / 2;
         nextBars[end - 1] = [
@@ -35,8 +49,7 @@ export function shuffleFills(
           ...bars[sourceEnd - 1].slice(half),
         ];
       } else {
-        for (let n = 1; n <= length; n++)
-          nextBars[end - n] = bars[sourceEnd - n];
+        nextBars[end - 1] = bars[sourceEnd - 1];
       }
     });
   }

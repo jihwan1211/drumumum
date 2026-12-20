@@ -1,22 +1,28 @@
+import { BARS_PER_ROW } from "../constants";
 import type { Bars } from "../types";
-import { usePlayback } from "./usePlayback";
+import { type PlaybackOptions, usePlayback } from "./usePlayback";
 import { usePlaybackAutoScroll } from "./usePlaybackAutoScroll";
 
 export function useScorePlayback(
   bars: Bars,
   originalBpm: number,
-  onRound?: () => void,
+  {
+    barsPerRow = BARS_PER_ROW,
+    ...options
+  }: PlaybackOptions & { barsPerRow?: number } = {},
 ) {
-  const playback = usePlayback(bars, originalBpm, onRound);
+  const playback = usePlayback(bars, originalBpm, options);
   const { selection, playbackPosition } = playback;
   usePlaybackAutoScroll(
     selection.mode === "selecting" ? -1 : playbackPosition,
     selection.mode === "active",
+    barsPerRow,
   );
   return {
     resetPlayback: playback.resetPlayback,
     toggleLoop: playback.toggleLoop,
     scoreProps: {
+      barsPerRow,
       bars,
       selection,
       playbackPosition,
@@ -34,7 +40,7 @@ export function useScorePlayback(
       onSeek: playback.seek,
       onTogglePlayback: playback.togglePlayback,
       onChangeBpm: playback.changeBpm,
-      onBeginLoop: playback.beginLoop,
+      onCycleRepeat: playback.cycleRepeat,
       onClearLoop: playback.clearLoop,
       onToggleMetronome: playback.toggleMetronome,
     },

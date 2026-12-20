@@ -4,6 +4,7 @@ import BeatView from "./BeatView";
 
 export default function StaffView({
   row,
+  barsPerRow = BARS_PER_ROW,
   hands,
   bars,
   selection,
@@ -14,6 +15,7 @@ export default function StaffView({
   offset = 0,
 }: {
   row: number;
+  barsPerRow?: number;
   hands?: Hand[][][];
   bars: Bars;
   selection: LoopSelection;
@@ -59,8 +61,9 @@ export default function StaffView({
         </text>
       )}
       {bars.map((bar, i) => {
-        const n = row * BARS_PER_ROW + i + offset;
-        const selecting = selection.mode !== "off";
+        const n = row * barsPerRow + i + offset;
+        const selecting =
+          selection.mode === "selecting" || selection.mode === "active";
         const highlighted =
           selection.mode === "active"
             ? n + 1 > selection.range.start && n < selection.range.end

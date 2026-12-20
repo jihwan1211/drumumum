@@ -3,18 +3,36 @@ import type { LoopSelection } from "../types";
 
 const off = { mode: "off" } as const;
 
-export function useBarLoop(moveTo: (position: number) => void) {
+export function useBarLoop(
+  moveTo: (position: number) => void,
+  resumeAll = false,
+) {
   const [selection, setSelection] = useState<LoopSelection>(off);
   const range = selection.mode === "active" ? selection.range : null;
-  const begin = () => setSelection({ mode: "selecting", anchor: null });
-  const clear = useCallback(() => setSelection(off), []);
+  const cycle = useCallback(
+    () =>
+      setSelection((current) => {
+        switch (current.mode) {
+          case "off":
+            return { mode: "all" };
+          case "all":
+            return { mode: "selecting", anchor: null };
+          default:
+            return off;
+        }
+      }),
+    [],
+  );
+  const clear = useCallback(
+    () => setSelection(resumeAll ? { mode: "all" } : off),
+    [resumeAll],
+  );
   const seek = useCallback(
     (position: number) => {
-      if (range && (position < range.start || position >= range.end))
-        setSelection(off);
+      if (range && (position < range.start || position >= range.end)) clear();
       moveTo(position);
     },
-    [range, moveTo],
+    [range, moveTo, clear],
   );
   const activate = useCallback(
     (start: number, end: number) => {
@@ -32,7 +50,7 @@ export function useBarLoop(moveTo: (position: number) => void) {
   );
   const selectBar = useCallback(
     (bar: number) => {
-      if (selection.mode === "off") {
+      if (selection.mode === "off" || selection.mode === "all") {
         seek(bar);
         return;
       }
@@ -46,5 +64,5 @@ export function useBarLoop(moveTo: (position: number) => void) {
     },
     [selection, seek, activate],
   );
-  return { selection, range, toggle, begin, clear, seek, selectBar };
+  return { selection, range, toggle, cycle, clear, seek, selectBar };
 }

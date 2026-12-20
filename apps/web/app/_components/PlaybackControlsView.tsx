@@ -1,9 +1,38 @@
-import { Pause, Play, Repeat, SkipBack, Timer } from "lucide-react";
+import { Pause, Play, Repeat, RepeatOff, SkipBack, Timer } from "lucide-react";
 import type { LoopSelection } from "../types";
 import { formatTime } from "../_utils/formatTime";
 import LoopBannerView from "./LoopBannerView";
 import TempoView from "./TempoView";
 
+const repeatModes = {
+  off: {
+    label: "반복 안 함",
+    next: "전체 반복",
+    icon: <RepeatOff aria-hidden="true" />,
+  },
+  all: {
+    label: "전체 반복",
+    next: "구간 반복",
+    icon: <Repeat aria-hidden="true" />,
+  },
+  section: {
+    label: "구간 반복",
+    next: "반복 안 함",
+    icon: (
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M3 7V4h18l-3-3M21 17v3H3l3 3M3 16l3-8h1l3 8M4 13.5h5M14 8v8h4a2 2 0 0 0 0-4h-4 3.5a2 2 0 0 0 0-4Z" />
+      </svg>
+    ),
+  },
+};
 interface Props {
   position: number;
   total: number;
@@ -16,7 +45,7 @@ interface Props {
   onSeek: (position: number) => void;
   onTogglePlayback: () => void;
   onChangeBpm: (bpm: number) => void;
-  onBeginLoop: () => void;
+  onCycleRepeat: () => void;
   onClearLoop: () => void;
   onToggleMetronome: () => void;
 }
@@ -32,15 +61,16 @@ export default function PlaybackControlsView({
   onSeek,
   onTogglePlayback,
   onChangeBpm,
-  onBeginLoop,
+  onCycleRepeat,
   onClearLoop,
   onToggleMetronome,
 }: Props) {
-  const enabled = selection.mode !== "off";
+  const section = selection.mode === "active" || selection.mode === "selecting";
+  const repeat = repeatModes[section ? "section" : selection.mode];
   const range = selection.mode === "active" ? selection.range : null;
   return (
     <aside>
-      {selection.mode !== "off" && (
+      {section && (
         <LoopBannerView selection={selection} onClearLoop={onClearLoop} />
       )}
       <button
@@ -81,12 +111,15 @@ export default function PlaybackControlsView({
         <Timer />
       </button>
       <button
-        aria-label="구간 반복"
-        title={enabled ? "구간 반복 해제" : "구간 반복"}
-        aria-pressed={enabled}
-        onClick={enabled ? onClearLoop : onBeginLoop}
+        type="button"
+        className="repeat-mode"
+        data-mode={selection.mode}
+        aria-label={repeat.label}
+        title={`${repeat.label} · 누르면 ${repeat.next}`}
+        aria-pressed={selection.mode !== "off"}
+        onClick={onCycleRepeat}
       >
-        <Repeat />
+        {repeat.icon}
       </button>
     </aside>
   );

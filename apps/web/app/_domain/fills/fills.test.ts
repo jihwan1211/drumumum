@@ -2,32 +2,26 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { practice } from "./practice";
 import type { Exercise } from "./types";
-import { shuffleFills } from "./utils/shuffleFills";
+import { buildLevel } from "./utils/buildLevel";
 import { exerciseLoops } from "./utils/exerciseLoops";
 import { fillHands } from "./utils/fillHands";
+import { shuffleFills } from "./utils/shuffleFills";
 
-test("필인 길이에 따라 마지막 한두 마디와 한 줄 반복을 구분한다", () => {
-  for (const [length, fillStart] of [
-    [0.5, 7],
-    [1, 7],
-    [2, 6],
-  ]) {
-    const range = { start: fillStart, end: 8 };
-    assert.deepEqual(exerciseLoops(1, length, range), {
-      start: 4,
-      fillStart,
-      end: 8,
-      rowActive: false,
-      fillActive: true,
-    });
-    const whole = exerciseLoops(1, length, { start: 4, end: 8 });
-    assert.equal(whole.rowActive, true);
-    assert.equal(whole.fillActive, false);
-    assert.equal(exerciseLoops(0, length, range).fillActive, false);
-  }
+test("한 줄 반복은 두 마디, 필인 반복은 둘째 마디만 선택한다", () => {
+  const range = { start: 3, end: 4 };
+  assert.deepEqual(exerciseLoops(1, range), {
+    start: 2,
+    end: 4,
+    fillStart: 3,
+    rowActive: false,
+    fillActive: true,
+  });
+  const whole = exerciseLoops(1, { start: 2, end: 4 });
+  assert.equal(whole.rowActive, true);
+  assert.equal(whole.fillActive, false);
+  assert.equal(exerciseLoops(0, range).fillActive, false);
 });
-
-test("필인 단계마다 2박, 한 마디, 두 마디 연습을 각각 세 줄 제공한다", () => {
+test("레벨마다 리듬 한 마디와 필인 한 마디로 구성된 12줄을 제공한다", () => {
   assert.deepEqual(
     practice.levels.map((l) => l.name),
     ["Lv.1", "Lv.2", "Lv.3", "Lv.4"],
@@ -35,22 +29,20 @@ test("필인 단계마다 2박, 한 마디, 두 마디 연습을 각각 세 줄 
   for (const [i, { bars, exercises }] of practice.levels.entries()) {
     assert.deepEqual(
       exercises.map((item) => item.length),
-      [0.5, 0.5, 0.5, 1, 1, 1, 2, 2, 2],
+      [0.5, 0.5, 0.5, ...Array(9).fill(1)],
     );
-    assert.equal(bars.length, 36);
+    assert.equal(bars.length, 24);
     const grooves = bars
-      .filter((_, index) => index % 4 === 0)
+      .filter((_, index) => index % 2 === 0)
       .map((bar) => bar.join("|"));
     assert.ok(new Set(grooves).size >= 4);
     for (const [row, exercise] of exercises.entries()) {
-      const start = row * 4;
-      for (let offset = 1; offset < 4 - Math.ceil(exercise.length); offset++) {
-        assert.deepEqual(bars[start + offset], bars[start]);
-      }
-    }
-    for (const n of [3, 7, 11]) {
-      assert.deepEqual(bars[n].slice(0, 2), bars[n - 1].slice(0, 2));
-      assert.ok(bars[n].slice(2).every((beat) => !/[HO]/.test(beat)));
+      const groove = bars[row * 2],
+        fill = bars[row * 2 + 1];
+      assert.ok(groove.some((beat) => beat.includes("H")));
+      const start = exercise.length === 0.5 ? 2 : 0;
+      assert.deepEqual(fill.slice(0, start), groove.slice(0, start));
+      assert.ok(fill.slice(start).every((beat) => !/[HO]/.test(beat)));
     }
     for (const bar of bars) {
       assert.equal(bar.length, 4);
@@ -79,14 +71,18 @@ test("랜덤 회차마다 전 줄의 필인만 같은 길이의 다른 패턴으
       const next = shuffleFills(song, level, () => seed);
       const before = song.levels[level];
       const after = next.levels[level];
+      assert.deepEqual(
+        after.exercises.map((item) => item.title).sort(),
+        before.exercises.map((item) => item.title).sort(),
+      );
       for (const [row, item] of before.exercises.entries()) {
         const updated: Exercise = after.exercises[row];
         assert.equal(updated.rhythm, item.rhythm);
         assert.equal(updated.length, item.length);
         assert.notEqual(updated.title, item.title);
         const beats = (bars: string[][]) =>
-          bars.slice(row * 4, row * 4 + 4).flat();
-        const cut = 16 - item.length * 4;
+          bars.slice(row * 2, row * 2 + 2).flat();
+        const cut = 8 - item.length * 4;
         assert.deepEqual(
           beats(before.bars).slice(0, cut),
           beats(after.bars).slice(0, cut),
@@ -101,34 +97,47 @@ test("랜덤 회차마다 전 줄의 필인만 같은 길이의 다른 패턴으
   }
 });
 
-test("일반 박은 R로 시작하고 연속 셋잇단음표만 마디를 넘어 교대한다", () => {
+test("일반 박은 R로 시작하고 연속 셋잇단음표만 박을 넘어 교대한다", () => {
   const groove = ["HK H", "HS H", "HK H", "HS H"];
   const hands = fillHands(
     [
       groove,
-      groove,
-      groove,
       ["HK H", "HS H", "S", "S S"],
       groove,
-      groove,
-      ["S", "S S T T", "F", "S T F"],
-      ["T G S", "S K T K", "K T F K", "S S"],
+      ["S T F", "T G S", "K T F K", "S S"],
     ],
     [
       { rhythm: "기본", title: "반 마디", length: 0.5 },
-      { rhythm: "기본", title: "두 마디", length: 2 },
+      { rhythm: "기본", title: "한 마디", length: 1 },
     ],
   );
-  assert.deepEqual(hands.slice(0, 3).flat(2), []);
-  assert.deepEqual(hands[3], [[], [], ["R"], ["R", "L"]]);
-  assert.deepEqual(
-    hands[6].map((beat) => beat.join("")),
-    ["R", "RLRL", "R", "RLR"],
-  );
-  assert.deepEqual(hands[7], [
+  assert.deepEqual(hands.slice(0, 1).flat(2), []);
+  assert.deepEqual(hands[1], [[], [], ["R"], ["R", "L"]]);
+  assert.deepEqual(hands[3], [
+    ["R", "L", "R"],
     ["L", "R", "L"],
-    ["R", null, "L", null],
     [null, "R", "L", null],
     ["R", "L"],
   ]);
+});
+
+test("필인 순서는 원래 순서의 순환 이동에 한정되지 않는다", () => {
+  const previous = practice.levels[0].exercises
+    .slice(3)
+    .map((item) => item.title);
+  const next = shuffleFills(practice, 0, () => 0.5)
+    .levels[0].exercises.slice(3)
+    .map((item) => item.title);
+  for (let offset = 0; offset < previous.length; offset++) {
+    assert.notDeepEqual(
+      next,
+      previous.slice(offset).concat(previous.slice(0, offset)),
+    );
+  }
+});
+test("두 박 또는 네 박이 아닌 필인 데이터는 악보 생성 단계에서 거부한다", () => {
+  assert.throws(
+    () => buildLevel({ name: "Lv.1", patterns: [["basic", "오류", "S T F"]] }),
+    /필인 길이 오류/,
+  );
 });

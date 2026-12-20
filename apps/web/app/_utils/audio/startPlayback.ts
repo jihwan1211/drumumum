@@ -12,6 +12,7 @@ interface Options {
   metronome: boolean;
   onPosition: (bar: number) => void;
   onEnd: () => void;
+  onRound?: () => void;
 }
 export function startPlayback(
   ctx: AudioContext,
@@ -23,6 +24,7 @@ export function startPlayback(
     metronome,
     onPosition,
     onEnd,
+    onRound,
   }: Options,
 ) {
   const output = ctx.createGain();
@@ -38,6 +40,7 @@ export function startPlayback(
     return first + ((value - first) % length);
   };
   const totalSteps = getBars().length * STEPS_PER_BAR;
+  let round = 0;
   let step = Math.ceil(startBar * STEPS_PER_BAR);
   let frame: number | undefined;
 
@@ -65,7 +68,14 @@ export function startPlayback(
         scheduleSound(ctx, output, "M", time);
       step++;
     }
-    if (position >= startBar) onPosition(wrap(position, 1));
+    if (position >= startBar) {
+      const currentRound = Math.floor(position / bars.length);
+      if (currentRound > round) {
+        round = currentRound;
+        onRound?.();
+      }
+      onPosition(wrap(position, 1));
+    }
     frame = requestAnimationFrame(update);
   };
 

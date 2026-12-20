@@ -1,41 +1,38 @@
 "use client";
-import { useCallback, useState, useMemo } from "react";
-import { useFullscreen } from "../../../_hooks/useFullscreen";
-import { useScorePlayback } from "../../../_hooks/useScorePlayback";
+import { useMemo } from "react";
 import PlaybackControlsView from "../../../_components/PlaybackControlsView";
 import ScoreView from "../../../_components/ScoreView";
 import ToolbarView from "../../../_components/ToolbarView";
+import { useFullscreen } from "../../../_hooks/useFullscreen";
+import { useFillPractice } from "../hooks/useFillPractice";
+import type { Practice } from "../types";
 import { exerciseLoops } from "../utils/exerciseLoops";
-import { shuffleFills } from "../utils/shuffleFills";
-import { fillHands } from "../utils/fillHands";
 import ExerciseHeaderView from "../view/ExerciseHeaderView";
 import PracticeOptionsView from "../view/PracticeOptionsView";
-import type { Practice } from "../types";
 
-function printScore() {
-  window.print();
-}
 export default function FillsController({ practice }: { practice: Practice }) {
-  const [level, setLevel] = useState(1);
   const { full, toggleFullscreen } = useFullscreen();
-  const [score, setScore] = useState(practice);
-  const [showHands, setShowHands] = useState(false);
-  const [random, setRandom] = useState(false);
-  const { name, bars, exercises } = score.levels[level];
-  const nextRound = () => setScore(shuffleFills(score, level));
-  const { scoreProps, controlsProps, resetPlayback, toggleLoop } =
-    useScorePlayback(bars, practice.bpm, random ? nextRound : undefined);
+  const {
+    level,
+    name,
+    exercises,
+    hands,
+    showHands,
+    random,
+    toggleHands,
+    toggleRandom,
+    selectLevel,
+    scoreProps,
+    controlsProps,
+    toggleLoop,
+  } = useFillPractice(practice);
   const range =
     scoreProps.selection.mode === "active" ? scoreProps.selection.range : null;
-  const hands = useMemo(
-    () => (showHands ? fillHands(bars, exercises) : undefined),
-    [showHands, bars, exercises],
-  );
   const rows = useMemo(
     () =>
       exercises.map(({ rhythm, title, length }, row) => {
         const part = `${rhythm} → ${title}`;
-        const loop = exerciseLoops(row, length, range);
+        const loop = exerciseLoops(row, range);
         return {
           part,
           heading: (
@@ -57,19 +54,11 @@ export default function FillsController({ practice }: { practice: Practice }) {
       <PracticeOptionsView
         showHands={showHands}
         random={random}
-        onToggleHands={() => setShowHands((value) => !value)}
-        onToggleRandom={() => setRandom((value) => !value)}
+        onToggleHands={toggleHands}
+        onToggleRandom={toggleRandom}
       />
     ),
-    [showHands, random],
-  );
-  const selectLevel = useCallback(
-    (index: number) => {
-      if (index === level) return;
-      resetPlayback();
-      setLevel(index);
-    },
-    [level, resetPlayback],
+    [showHands, random, toggleHands, toggleRandom],
   );
   return (
     <>
@@ -80,7 +69,6 @@ export default function FillsController({ practice }: { practice: Practice }) {
           full={full}
           onSelectLevel={selectLevel}
           onToggleFullscreen={toggleFullscreen}
-          onPrint={printScore}
         >
           {options}
         </ToolbarView>

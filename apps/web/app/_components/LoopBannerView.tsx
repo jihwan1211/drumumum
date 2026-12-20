@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import type { LoopSelection } from "../types";
 
 interface Props {
-  selection: Exclude<LoopSelection, { mode: "off" }>;
+  selection: Exclude<LoopSelection, { mode: "off" | "all" }>;
   onClearLoop: () => void;
 }
 export default function LoopBannerView({ selection, onClearLoop }: Props) {

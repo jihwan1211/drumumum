@@ -1,15 +1,11 @@
-import { BARS_PER_ROW } from "../../../constants";
 import type { BarRange } from "../../../types";
+import { BARS_PER_EXERCISE } from "../constants";
 
-export function exerciseLoops(
-  row: number,
-  length: number,
-  range: BarRange | null,
-) {
-  const start = row * BARS_PER_ROW;
-  const end = start + BARS_PER_ROW;
+export function exerciseLoops(row: number, range: BarRange | null) {
+  const start = row * BARS_PER_EXERCISE;
+  const end = start + BARS_PER_EXERCISE;
   // 두 박짜리 필인은 앞의 리듬 두 박과 함께 마지막 마디 전체를 반복한다.
-  const fillStart = end - Math.max(1, length);
+  const fillStart = end - 1;
   const active = (from: number) => range?.start === from && range.end === end;
   return {
     start,

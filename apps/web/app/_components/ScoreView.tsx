@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Music2 } from "lucide-react";
-import { BARS_PER_ROW } from "../constants";
+
 import type { Bars, Hand, LoopSelection } from "../types";
 import ScoreRowView from "./ScoreRowView";
 
@@ -10,6 +10,7 @@ interface Props {
   bpm: number;
   subtitle: ReactNode;
   bars: Bars;
+  barsPerRow: number;
   rows: Array<{ part: string; heading?: ReactNode }>;
   hands?: Hand[][][];
   selection: LoopSelection;
@@ -22,13 +23,14 @@ export default function ScoreView({
   bpm,
   subtitle,
   bars,
+  barsPerRow,
   rows,
   hands,
   selection,
   playbackPosition,
   onSelectBar,
 }: Props) {
-  const currentRow = Math.floor(playbackPosition / BARS_PER_ROW);
+  const currentRow = Math.floor(playbackPosition / barsPerRow);
   return (
     <div className="scroll">
       <article>
@@ -48,6 +50,7 @@ export default function ScoreView({
             hands={hands}
             heading={heading}
             i={i}
+            barsPerRow={barsPerRow}
             bars={bars}
             playbackPosition={currentRow === i ? playbackPosition : -1}
             last={i === rows.length - 1}

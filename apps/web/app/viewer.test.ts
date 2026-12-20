@@ -117,9 +117,14 @@ test("재생 위치, 일시정지, 반복, 종료 및 오디오 정리", () => {
       frame = undefined;
     },
   });
+  let rounds = 0;
   let playback!: ReturnType<typeof usePlayback>;
   function Probe() {
-    playback = usePlayback(pattern, 120);
+    playback = usePlayback(pattern, 120, {
+      onRound: () => {
+        rounds++;
+      },
+    });
     return null;
   }
   const root = createRoot(container);
@@ -146,7 +151,8 @@ test("재생 위치, 일시정지, 반복, 종료 및 오디오 정리", () => {
   act(() => playback.togglePlayback());
   assert.equal(frame, undefined);
   assert.equal(connections, 0);
-  act(() => playback.beginLoop());
+  act(() => playback.cycleRepeat());
+  act(() => playback.cycleRepeat());
   act(() => playback.selectBar(0));
   act(() => playback.selectBar(0));
   act(() => playback.seek(0.5));
@@ -154,7 +160,8 @@ test("재생 위치, 일시정지, 반복, 종료 및 오디오 정리", () => {
   advance(1.54);
   assert.ok(Math.abs(playback.playbackPosition - 0.25) < 0.001);
   act(() => playback.clearLoop());
-  act(() => playback.beginLoop());
+  act(() => playback.cycleRepeat());
+  act(() => playback.cycleRepeat());
   act(() => playback.selectBar(1));
   act(() => playback.selectBar(2));
   frequencies.length = 0;
@@ -180,6 +187,16 @@ test("재생 위치, 일시정지, 반복, 종료 및 오디오 정리", () => {
   act(() => playback.togglePlayback());
   advance(0.54);
   assert.ok(Math.abs(playback.playbackPosition - 0.25) < 0.001);
+  assert.equal(rounds, 0);
+  act(() => playback.cycleRepeat());
+  act(() => playback.seek(3.75));
+  advance(0.64);
+  assert.equal(rounds, 1);
+  advance(0.2);
+  assert.equal(rounds, 1);
+  act(() => playback.seek(0));
+  advance(0.1);
+  assert.equal(rounds, 1);
   act(() => root.unmount());
   assert.equal(connections, 0);
   assert.equal(closed, true);
@@ -227,18 +244,25 @@ test("역순 마디 선택과 범위 밖 이동", () => {
   }
   const root = createRoot(container);
   act(() => root.render(createElement(Probe)));
-  act(() => loop.begin());
+  act(() => loop.cycle());
+  assert.deepEqual({ ...loop.selection }, { mode: "all" });
+  act(() => loop.cycle());
+  assert.deepEqual({ ...loop.selection }, { mode: "selecting", anchor: null });
+  act(() => loop.cycle());
+  assert.deepEqual({ ...loop.selection }, { mode: "off" });
+  act(() => loop.cycle());
+  act(() => loop.cycle());
   act(() => loop.selectBar(5));
   act(() => loop.selectBar(2));
   assert.deepEqual(loop.range, { start: 2, end: 6 });
   assert.deepEqual(positions, [2]);
   act(() => loop.selectBar(2));
-  assert.deepEqual(loop.selection, { mode: "selecting", anchor: 2 });
+  assert.deepEqual({ ...loop.selection }, { mode: "selecting", anchor: 2 });
   assert.equal(loop.range, null);
   act(() => loop.selectBar(4));
   assert.deepEqual(loop.range, { start: 2, end: 5 });
   act(() => loop.selectBar(7));
-  assert.deepEqual(loop.selection, { mode: "selecting", anchor: 7 });
+  assert.deepEqual({ ...loop.selection }, { mode: "selecting", anchor: 7 });
   act(() => loop.selectBar(5));
   assert.deepEqual(loop.range, { start: 5, end: 8 });
   act(() => loop.seek(5.9));
@@ -248,7 +272,7 @@ test("역순 마디 선택과 범위 밖 이동", () => {
   act(() => loop.seek(7.8));
   const count = positions.length;
   act(() => loop.toggle(7.5, 8));
-  assert.deepEqual(loop.selection, { mode: "off" });
+  assert.deepEqual({ ...loop.selection }, { mode: "off" });
   assert.equal(positions.length, count);
   act(() => loop.toggle(5, 8));
   act(() => loop.seek(8));
@@ -268,4 +292,24 @@ test("셋잇단음표는 한 박을 균등하게 나눈다", () => {
       [8, "F"],
     ],
   );
+});
+
+test("전체 반복 복귀 설정은 구간 종료와 범위 밖 이동에 동일하게 적용된다", () => {
+  let loop!: ReturnType<typeof useBarLoop>;
+  const root = createRoot(container);
+  const Probe = () => {
+    loop = useBarLoop(() => {}, true);
+    return null;
+  };
+  act(() => root.render(createElement(Probe)));
+  act(() => loop.toggle(1, 2));
+  act(() => loop.seek(3));
+  assert.deepEqual({ ...loop.selection }, { mode: "all" });
+  act(() => loop.toggle(1, 2));
+  act(() => loop.toggle(1, 2));
+  assert.deepEqual({ ...loop.selection }, { mode: "all" });
+  act(() => loop.cycle());
+  act(() => loop.cycle());
+  assert.deepEqual({ ...loop.selection }, { mode: "off" });
+  act(() => root.unmount());
 });
