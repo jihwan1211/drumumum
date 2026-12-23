@@ -324,6 +324,7 @@ test("악보 검색은 공백과 대소문자를 무시하고 난이도와 저�
 });
 
 import ScoreRowView from "./_components/ScoreRowView";
+import { loadScore } from "./_domain/scoreViewer/hooks/api/usePublishedScore";
 import { toBars } from "./_domain/scoreViewer/utils/toBars";
 
 test("V3의 빈 마디, 16분 엇박, 동시 타격을 재생 그리드에 맞춘다", () => {
@@ -371,4 +372,58 @@ test("마지막 2마디에 빈 모바일 오선과 무한 좌표가 없다", () 
   assert.ok(container.querySelector('.compact path[stroke-width="5"]'));
   assert.doesNotMatch(container.innerHTML, /NaN|Infinity/);
   act(() => root.unmount());
+});
+
+test("발행 버전 변경 시 상세를 갱신하고 선택한 등급만 재조회한다", async (t) => {
+  const responses: Response[] = [];
+  const calls: string[] = [];
+  const data = {
+    songId: "demo",
+    title: "Demo",
+    artist: "A",
+    difficulties: ["beginner", "middle", "advanced"],
+    barCount: 1,
+    parts: ["A"],
+    timeSignature: [4, 4],
+    bpm: 98,
+    schemaVersion: 1,
+  };
+  responses.push(
+    Response.json({ ...data, revision: 1 }),
+    new Response(null, { status: 409 }),
+    Response.json({ ...data, revision: 2 }),
+    Response.json({
+      songId: "demo",
+      revision: 2,
+      difficulty: "advanced",
+      arrangementType: "solo-kit",
+      events: [
+        {
+          bar: 1,
+          step: 0,
+          code: "K",
+          note: 36,
+          articulation: "K",
+          velocity: 91,
+        },
+      ],
+    }),
+  );
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    calls.push(url);
+    return responses.shift();
+  });
+  const result = await loadScore(
+    "demo",
+    "advanced",
+    new AbortController().signal,
+  );
+  assert.equal(result.song.revision, 2);
+  assert.equal(result.level, 2);
+  assert.deepEqual(calls, [
+    "/api/v1/songs/demo",
+    "/api/v1/songs/demo/arrangements/advanced?revision=1",
+    "/api/v1/songs/demo",
+    "/api/v1/songs/demo/arrangements/advanced?revision=2",
+  ]);
 });

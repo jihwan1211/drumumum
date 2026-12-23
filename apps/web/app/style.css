@@ -673,3 +673,36 @@ nav a.logo {
     display: none;
   }
 }
+
+.score-message {
+  padding: 70px 16px;
+  text-align: center;
+}
+.score-message button,
+.score-message a {
+  display: block;
+  margin: 18px auto;
+  color: var(--purple);
+}
+.score-loading {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  background: #191f28;
+  color: white;
+  padding: 8px 16px;
+  border-radius: 10px;
+}
+@media print {
+  .score-loading {
+    display: none;
+  }
+  .scroll article section {
+    break-inside: avoid;
+  }
+  .scroll article section:last-of-type {
+    break-after: avoid;
+  }
+}

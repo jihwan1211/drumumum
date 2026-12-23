@@ -71,6 +71,16 @@ try {
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "악보 탐색" }).click();
   await page.getByRole("heading", { name: "전체 악보" }).waitFor();
+  await page.locator(".song").click();
+  await page.getByRole("heading", { name: demo.title }).waitFor();
+  await page.locator(".levels button").filter({ hasText: "고급" }).click();
+  await page.locator(".heading small").filter({ hasText: "고급" }).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("difficulty"), "advanced");
+  await page.reload();
+  await page.locator(".heading small").filter({ hasText: "고급" }).waitFor();
+  assert.equal(await page.locator(".wide .measure").count(), 5);
+  assert.equal(await page.locator(".compact .measure").count(), 5);
+  assert.equal(await page.locator(".staff:empty").count(), 0);
   await page.unroute("**/api/v1/songs**");
   await page.getByRole("link", { name: "악보 뷰어" }).click();
   await page.getByRole("heading", { name: "Midnight Drive" }).waitFor();
