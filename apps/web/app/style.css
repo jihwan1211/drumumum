@@ -2,7 +2,7 @@
   box-sizing: border-box;
 }
 :root {
-  --purple: #6945ea;
+  --purple: #2379fc;
   --edge: #e3e3ea;
 }
 body {
@@ -73,7 +73,7 @@ nav {
 }
 .logo svg {
   color: var(--purple);
-  transform: rotate(-10deg);
+  transform: none;
 }
 nav a[aria-current] {
   box-shadow: inset 0 -3px currentColor;
@@ -660,6 +660,16 @@ nav a:hover {
 }
 @media screen and (max-width: 400px) {
   .practice-option :is(span, svg) {
+    display: none;
+  }
+}
+
+nav a.logo {
+  color: #131b29;
+  font-weight: 850;
+}
+@media (max-width: 370px) {
+  nav #browse {
     display: none;
   }
 }

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 
-mkdirSync("../../samples", { recursive: true });
+const samples = process.env.DRUMLY_SAMPLE_DIR ?? "../../samples";
+mkdirSync(samples, { recursive: true });
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
   const page = await browser.newPage({
@@ -12,7 +13,67 @@ try {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.setDefaultTimeout(8000);
+  // A deterministic catalog exercises the UI even on an empty local database.
+  const demo = {
+    songId: "demo",
+    title: "한 페이지가 될 수 있게",
+    artist: "DAY6",
+    bpm: 172,
+    difficulties: ["beginner", "middle", "advanced"],
+  };
+  await page.route("**/api/v1/songs**", (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname.endsWith("/demo"))
+      return route.fulfill({
+        json: {
+          ...demo,
+          revision: 1,
+          schemaVersion: 1,
+          timeSignature: [4, 4],
+          barCount: 5,
+          parts: ["A", "B"],
+        },
+      });
+    if (u.pathname.includes("/arrangements/"))
+      return route.fulfill({
+        json: {
+          songId: "demo",
+          revision: 1,
+          arrangementType: "solo-kit",
+          difficulty: u.pathname.split("/").pop(),
+          events: [
+            {
+              bar: 5,
+              step: 3,
+              code: "K",
+              articulation: "K",
+              note: 36,
+              velocity: 90,
+            },
+          ],
+        },
+      });
+    return route.fulfill({ json: { items: [demo], nextCursor: null } });
+  });
   await page.goto("http://127.0.0.1:3147", { waitUntil: "networkidle" });
+  await page.getByRole("searchbox").fill("day6");
+  await page.getByRole("searchbox").press("Enter");
+  await page.locator("#filters").getByText("초급").click();
+  await page.locator('.song[href*="difficulty=beginner"]').waitFor();
+  await page.locator(".mark").first().click();
+  await page.getByRole("button", { name: "내 악보함" }).click();
+  await page.getByRole("heading", { name: "내 악보함" }).waitFor();
+  await page.locator(".song").waitFor();
+  assert.equal(await page.locator(".song").count(), 1);
+  await page.locator(".song-tempo").click();
+  await page.getByRole("button", { name: "메트로놈 시작" }).click();
+  await page.locator(".beats .on").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "악보 탐색" }).click();
+  await page.getByRole("heading", { name: "전체 악보" }).waitFor();
+  await page.unroute("**/api/v1/songs**");
+  await page.getByRole("link", { name: "악보 뷰어" }).click();
+  await page.getByRole("heading", { name: "Midnight Drive" }).waitFor();
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
@@ -22,7 +83,7 @@ try {
     await page.locator("small").filter({ hasText: name }).waitFor();
     const pdf = await page.pdf({
       preferCSSPageSize: true,
-      path: "../../samples/" + name + ".pdf",
+      path: `${samples}/${name}.pdf`,
     });
     assert.equal(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length, 1);
   }

@@ -2,7 +2,7 @@
   "name": "drumrumrum",
   "private": true,
   "scripts": {
-    "dev": "pnpm --filter @drumrumrum/web dev",
+    "dev": "pnpm --parallel --filter @drumrumrum/api --filter @drumrumrum/web run dev",
     "start": "pnpm dev",
     "build": "pnpm -r run build",
     "test": "pnpm -r run test",

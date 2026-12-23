@@ -59,7 +59,7 @@ export default function ScoreView({
           />
         ))}
         <footer>
-          drumrumrum <span>{bars.length} 마디</span>
+          Drumly <span>{bars.length} 마디</span>
         </footer>
       </article>
     </div>

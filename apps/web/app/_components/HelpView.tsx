@@ -38,8 +38,8 @@ export default function HelpView() {
           </button>
         </h2>
         <p>
-          왼쪽부터 한 마디에 네 박씩 읽습니다. 세로로 겹친 음은 동시에
-          연주합니다. 마디를 누르면 재생 위치가 이동합니다.
+          왼쪽부터 한 마디에 네 박씩 읽어요. 세로로 겹친 음은 동시에 연주해요.
+          마디를 누르면 재생 위치가 이동해요.
         </p>
         <div className="legend">
           {Object.entries(names).map(([code, title]) => (
