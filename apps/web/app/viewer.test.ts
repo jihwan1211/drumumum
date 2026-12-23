@@ -3,13 +3,13 @@ import test from "node:test";
 import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
+import HelpView from "./_components/HelpView";
+import StaffView from "./_components/StaffView";
+import ToolbarView from "./_components/ToolbarView";
 import { useBarLoop } from "./_hooks/useBarLoop";
 import { usePlayback } from "./_hooks/usePlayback";
 import { formatTime } from "./_utils/formatTime";
 import { notesAtStep } from "./_utils/rhythm";
-import HelpView from "./_components/HelpView";
-import StaffView from "./_components/StaffView";
-import ToolbarView from "./_components/ToolbarView";
 
 const dom = new JSDOM('<div id="root"></div>');
 const document = dom.window.document;
@@ -311,5 +311,55 @@ test("전체 반복 복귀 설정은 구간 종료와 범위 밖 이동에 동�
   act(() => loop.cycle());
   act(() => loop.cycle());
   assert.deepEqual({ ...loop.selection }, { mode: "off" });
+  act(() => root.unmount());
+});
+
+import ScoreRowView from "./_components/ScoreRowView";
+import { toBars } from "./_domain/scoreViewer/utils/toBars";
+
+test("V3의 빈 마디, 16분 엇박, 동시 타격을 재생 그리드에 맞춘다", () => {
+  const kick = {
+    bar: 2,
+    step: 1,
+    code: "K",
+    articulation: "K",
+    note: 36,
+    velocity: 90,
+  } as const;
+  const result = toBars(2, [
+    kick,
+    { ...kick, code: "S", articulation: "R", note: 37 },
+    { ...kick, step: 15 },
+  ]);
+  assert.deepEqual(result, [
+    ["", "", "", ""],
+    [" KS  ", "", "", "   K"],
+  ]);
+  assert.deepEqual(notesAtStep(result, 48), []);
+  assert.deepEqual(notesAtStep(result, 51), ["K", "S"]);
+  assert.deepEqual(notesAtStep(result, 93), ["K"]);
+  assert.throws(() => toBars(1, [kick]));
+});
+
+test("마지막 2마디에 빈 모바일 오선과 무한 좌표가 없다", () => {
+  const root = createRoot(container);
+  act(() =>
+    root.render(
+      createElement(ScoreRowView, {
+        part: "A",
+        i: 0,
+        barsPerRow: 4,
+        bars: toBars(2, []),
+        last: true,
+        selection: { mode: "off" },
+        playbackPosition: -1,
+        onSelectBar: () => {},
+      }),
+    ),
+  );
+  assert.equal(container.querySelectorAll(".compact").length, 1);
+  assert.equal(container.querySelectorAll(".wide .whole-rest").length, 2);
+  assert.ok(container.querySelector('.compact path[stroke-width="5"]'));
+  assert.doesNotMatch(container.innerHTML, /NaN|Infinity/);
   act(() => root.unmount());
 });

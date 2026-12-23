@@ -31,6 +31,7 @@ export default memo(function ScoreRowView({
   onSelectBar,
 }: Props) {
   const start = i * barsPerRow;
+  const rowLength = Math.min(barsPerRow, bars.length - start);
   return (
     <section id={"line" + i} aria-label={part}>
       {heading ?? <span className="part">{part}</span>}
@@ -45,7 +46,7 @@ export default memo(function ScoreRowView({
         onSelectBar={onSelectBar}
       />
       {Array.from(
-        { length: Math.ceil(barsPerRow / MOBILE_BARS) },
+        { length: Math.ceil(rowLength / MOBILE_BARS) },
         (_, index) => index * MOBILE_BARS,
       ).map((offset) => (
         <StaffView
@@ -57,7 +58,7 @@ export default memo(function ScoreRowView({
           barsPerRow={barsPerRow}
           hands={hands}
           playbackPosition={playbackPosition}
-          last={last && offset + MOBILE_BARS >= barsPerRow}
+          last={last && offset + MOBILE_BARS >= rowLength}
           selection={selection}
           onSelectBar={onSelectBar}
         />

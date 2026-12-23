@@ -60,6 +60,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@drumrumrum/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       lucide-react:
         specifier: ^1.93.0
         version: 1.93.0(@types/react@19.3.4)(react@19.3.1)

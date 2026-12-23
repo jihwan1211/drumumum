@@ -106,15 +106,26 @@ export default function StaffView({
             <text x="0" y="20" textAnchor="middle" fill="#757580" fontSize="11">
               {n + 1}
             </text>
-            {bar.map((beat, j) => (
-              <BeatView
-                key={j}
-                value={beat}
-                hands={hands?.[n][j]}
-                start={17 + (j * (w - 12)) / BEATS_PER_BAR}
-                width={(w - 12) / BEATS_PER_BAR}
+            {bar.every((beat) => beat === "") ? (
+              <rect
+                className="rest whole-rest"
+                x={w / 2 - 7}
+                y={STAFF_LINE_YS[1]}
+                width={14}
+                height={5}
+                fill="currentColor"
               />
-            ))}
+            ) : (
+              bar.map((beat, j) => (
+                <BeatView
+                  key={j}
+                  value={beat}
+                  hands={hands?.[n][j]}
+                  start={17 + (j * (w - 12)) / BEATS_PER_BAR}
+                  width={(w - 12) / BEATS_PER_BAR}
+                />
+              ))
+            )}
             <path
               d={`M${w - 0.8} 44V81`}
               stroke="currentColor"
