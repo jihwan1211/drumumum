@@ -1,0 +1,706 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Drumly",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/songs": {
+      "get": {
+        "summary": "공개 곡 검색",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "difficulty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "beginner",
+                "middle",
+                "advanced"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "songId": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "artist": {
+                            "type": "string"
+                          },
+                          "bpm": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "difficulties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "beginner",
+                                "middle",
+                                "advanced"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "songId",
+                          "title",
+                          "artist",
+                          "bpm",
+                          "difficulties"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_INPUT",
+                        "NOT_FOUND",
+                        "METHOD_NOT_ALLOWED",
+                        "REVISION_CHANGED",
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "405",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_INPUT",
+                        "NOT_FOUND",
+                        "METHOD_NOT_ALLOWED",
+                        "REVISION_CHANGED",
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_INPUT",
+                        "NOT_FOUND",
+                        "METHOD_NOT_ALLOWED",
+                        "REVISION_CHANGED",
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/songs/{id}": {
+      "get": {
+        "summary": "공개 곡 정보",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "songId": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "artist": {
+                      "type": "string"
+                    },
+                    "bpm": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "difficulties": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "beginner",
+                          "middle",
+                          "advanced"
+                        ]
+                      }
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "barCount": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "timeSignature": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number",
+                          "const": 4
+                        },
+                        {
+                          "type": "number",
+                          "const": 4
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "schemaVersion": {
+                      "type": "number",
+                      "const": 1
+                    }
+                  },
+                  "required": [
+                    "songId",
+                    "title",
+                    "artist",
+                    "bpm",
+                    "difficulties",
+                    "revision",
+                    "barCount",
+                    "timeSignature",
+                    "parts",
+                    "schemaVersion"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_INPUT",
+                        "NOT_FOUND",
+                        "METHOD_NOT_ALLOWED",
+                        "REVISION_CHANGED",
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_INPUT",
+                        "NOT_FOUND",
+                        "METHOD_NOT_ALLOWED",
+                        "REVISION_CHANGED",
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "405",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_INPUT",
+                        "NOT_FOUND",
+                        "METHOD_NOT_ALLOWED",
+                        "REVISION_CHANGED",
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_INPUT",
+                        "NOT_FOUND",
+                        "METHOD_NOT_ALLOWED",
+                        "REVISION_CHANGED",
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/songs/{id}/arrangements/{difficulty}": {
+      "get": {
+        "summary": "현재 버전의 난이도별 악보",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+            }
+          },
+          {
+            "name": "difficulty",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "beginner",
+                "middle",
+                "advanced"
+              ]
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "arrangementType": {
+                      "type": "string",
+                      "const": "solo-kit"
+                    },
+                    "difficulty": {
+                      "type": "string",
+                      "enum": [
+                        "beginner",
+                        "middle",
+                        "advanced"
+                      ]
+                    },
+                    "events": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "bar": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "step": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 15
+                          },
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "K",
+                              "S",
+                              "F",
+                              "H",
+                              "O",
+                              "T",
+                              "C"
+                            ]
+                          },
+                          "articulation": {
+                            "type": "string",
+                            "enum": [
+                              "K",
+                              "R",
+                              "S",
+                              "F",
+                              "H",
+                              "O",
+                              "T",
+                              "C"
+                            ]
+                          },
+                          "note": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "velocity": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 127
+                          }
+                        },
+                        "required": [
+                          "bar",
+                          "step",
+                          "code",
+                          "articulation",
+                          "note",
+                          "velocity"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "songId": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "arrangementType",
+                    "difficulty",
+                    "events",
+                    "songId",
+                    "revision"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_INPUT",
+                        "NOT_FOUND",
+                        "METHOD_NOT_ALLOWED",
+                        "REVISION_CHANGED",
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_INPUT",
+                        "NOT_FOUND",
+                        "METHOD_NOT_ALLOWED",
+                        "REVISION_CHANGED",
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "405",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_INPUT",
+                        "NOT_FOUND",
+                        "METHOD_NOT_ALLOWED",
+                        "REVISION_CHANGED",
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_INPUT",
+                        "NOT_FOUND",
+                        "METHOD_NOT_ALLOWED",
+                        "REVISION_CHANGED",
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_INPUT",
+                        "NOT_FOUND",
+                        "METHOD_NOT_ALLOWED",
+                        "REVISION_CHANGED",
+                        "INTERNAL_ERROR"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

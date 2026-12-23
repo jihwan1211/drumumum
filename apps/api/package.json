@@ -6,7 +6,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:local": "wrangler d1 migrations apply drumly-local --local --config wrangler.local.json"
+    "db:local": "wrangler d1 migrations apply drumly-local --local --config wrangler.local.json",
+    "openapi": "tsx src/tools/openapi.ts",
+    "build": "pnpm openapi && wrangler deploy --dry-run --config wrangler.local.json --outdir dist",
+    "dev": "wrangler dev --local --config wrangler.local.json"
   },
   "dependencies": {
     "@drumrumrum/contracts": "workspace:*",
