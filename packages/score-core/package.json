@@ -1,0 +1,21 @@
+{
+  "name": "@drumrumrum/score-core",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "convert:v3": "tsx src/convert.ts",
+    "verify:v3": "tsx src/verify.ts"
+  },
+  "dependencies": {
+    "@drumrumrum/contracts": "workspace:*",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "tsx": "^4",
+    "@types/node": "^22",
+    "vitest": "^4.0.0"
+  }
+}
