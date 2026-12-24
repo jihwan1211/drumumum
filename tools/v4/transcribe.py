@@ -92,7 +92,7 @@ def arrange(source, cache, work, out, title, artist, kit):
         or abs(len(p) - len(stem) * 50 / rate) > 2
     ):
         raise ValueError("Analysis time bases do not match")
-    score = detection.transcribe(source, bands, p, len(stem) / rate, title, artist)
+    score = detection.transcribe(source, bands, p, v, stem, title, artist)
     print(f"{score['bpm']:g} BPM - {len(score['barStartSec'])} bars - 4/4", flush=True)
     predicted, notes = fusion.model_hits(score, stem, rate, p, v)
     lag = calibration.lags(score, stem, kit)

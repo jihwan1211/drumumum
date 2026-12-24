@@ -8,10 +8,20 @@ from unittest.mock import patch
 import audio_analysis as audio
 import numpy as np
 from arranger import contours, tie_break_hands
-from detection import tempo
+from detection import downbeat, tempo
 
 from fusion import align_hits, decode
 from transcribe import CACHE_FILES, REPO, external, parser, run, validate_cache, write
+
+
+def groove(bpm):
+    """Four minutes with equal kicks on beats 1 and 3, starting at 0.5 seconds."""
+    step = 15 / bpm
+    return [
+        (round((0.5 + (bar * 16 + i) * step) * 300), code, 2)
+        for bar in range(int(240 / (16 * step)))
+        for i, code in [(0, "K"), (4, "S"), (8, "K"), (12, "S")]
+    ]
 
 
 class Timing(unittest.TestCase):
@@ -19,20 +29,38 @@ class Timing(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "kick and snare"):
             tempo([])
 
-    def test_tempo_and_downbeat_for_whole_and_fractional_bpm(self):
-        pattern = [(0, "K", 3), (4, "S", 2), (8, "K", 2), (10, "K", 2), (12, "S", 2)]
+    def test_whole_and_fractional_tempo(self):
         for expected in (74.1, 98, 121.7, 133.7, 137, 142.9):
-            step = 15 / expected
-            raw = [
-                (round((0.5 + (bar * 16 + i) * step) * 300), code, strength)
-                for bar in range(int(240 / (16 * step)))
-                for i, code, strength in pattern
-            ]
             with self.subTest(bpm=expected):
-                _, bpm, meter, offset = tempo(raw)
-                self.assertAlmostEqual(bpm, expected, delta=0.02)
-                self.assertEqual(meter, 4)
-                self.assertAlmostEqual(offset, 0.5, delta=0.03)
+                self.assertAlmostEqual(tempo(groove(expected)), expected, delta=0.02)
+
+    def test_sixteenths_keep_a_double_time_groove_at_its_written_tempo(self):
+        step = 15 / 110
+        raw = sorted(
+            (round((0.5 + i * step) * 300), code, 2)
+            for i in range(16 * 60)
+            for code in ("K" if i % 4 == 0 else "S" if i % 4 == 2 else "", "H")
+            if code
+        )
+        self.assertAlmostEqual(tempo(raw), 110, delta=0.02)
+
+    def test_harmony_decides_between_equal_half_bars(self):
+        bpm, rate = 110, 44100
+        bar = 240 / bpm
+        t = np.arange(int(40 * bar * rate)) / rate
+        for start in (0.5, 0.5 + bar / 2):
+            chord = np.floor((t - start) / bar).astype(int) % 2
+            backing = np.sin(2 * np.pi * np.where(chord, 220.0, 293.66) * t) * 0.1
+            with self.subTest(start=start):
+                offset = downbeat(
+                    groove(bpm),
+                    bpm,
+                    np.c_[backing, backing],
+                    np.zeros((len(t), 2)),
+                    np.zeros((int(t[-1] * 50) + 1, 61)),
+                )
+                error = (offset - start + bar / 2) % bar - bar / 2
+                self.assertAlmostEqual(error, 0, delta=0.03)
 
     def test_confidence_threshold_and_local_maximum(self):
         p = np.zeros((8, 61))

@@ -34,7 +34,7 @@ pnpm --filter @drumrumrum/score-core convert:v4 "D:\charts\my-song" my-song 1 "D
 ## 처리 순서
 
 1. [audio_analysis.py](audio_analysis.py)가 로컬 오디오를 44.1 kHz 스테레오로 읽고 Demucs로 드럼을 분리한다. 좌우 합과 차의 대역 에너지를 초당 300회 추출하고 Dettato를 32초 단위로 실행한다.
-2. [detection.py](detection.py)가 킥과 스네어의 주기 및 백비트로 BPM, 박자, 마디 시작을 추정한다. 드럼의 3박 추정은 원곡의 반복성과 킥 시점으로 재검토한다. 4/4를 지지하지 않으면 중단한다.
+2. [detection.py](detection.py)가 모델이 찾은 타격으로 BPM을 정한다. 백비트에 맞고 모든 타격이 16분음표 격자에 모이는 템포를 고른다. 마디 시작은 백비트와 함께 반주의 화음 변화, 베이스 변화, 크래시 위치로 정한다. 드럼이 3박에 더 맞으면 원곡의 반복성을 비교하고, 4/4를 지지하지 않으면 중단한다.
 3. [calibration.py](calibration.py)가 단독 타격 주변의 주파수 변화를 분석해 킥·스네어 검출 지연을 구한다. [fusion.py](fusion.py)가 시간 보정과 마디 경계를 처리하고 음향 근거와 모델이 뒷받침하는 타격을 선별한다.
 4. [levels.py](levels.py)가 양손 동시 타격, 킥 연속 횟수와 탐 이동을 고려해 1인용으로 정리한다. V3 초급 2안의 제한된 엇박과 필인, 중급의 16분음표 묶음 복원, 고급의 원래 연주용 채보를 만든다.
 5. [signal_audit.py](signal_audit.py)와 [arranger.py](arranger.py)가 강약 변화와 연타를 확인해 V4 세 등급을 내보낸다. run.json에 처리 시간, 타격 수, 보정 방식과 모델 환경이 기록된다.

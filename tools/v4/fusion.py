@@ -6,6 +6,24 @@ import mido
 import numpy as np
 from scipy.signal import find_peaks
 
+CODES = {
+    36: "K",
+    37: "S",
+    38: "S",
+    39: "S",
+    40: "S",
+    41: "F",
+    42: "H",
+    43: "F",
+    44: "H",
+    45: "T",
+    46: "O",
+    49: "C",
+    51: "C",
+    55: "C",
+    57: "C",
+}
+
 
 def decode(p, v):
     notes = []
@@ -27,34 +45,17 @@ def model_hits(song, x, sr, probabilities, velocities):
     ref = abs(x).max()
     step = 15 / s["bpm"]
     offset = s["audioOffsetSec"]
-    mapping = {
-        36: "K",
-        37: "S",
-        38: "S",
-        39: "S",
-        40: "S",
-        41: "F",
-        42: "H",
-        43: "F",
-        44: "H",
-        45: "T",
-        46: "O",
-        49: "C",
-        51: "C",
-        55: "C",
-        57: "C",
-    }
     selected = {}
     for t, key, v, q in decode(probabilities, velocities):
         i = round((t - offset) / step)
-        if not 0 <= i < 16 * len(s["barStartSec"]) or key not in mapping:
+        if not 0 <= i < 16 * len(s["barStartSec"]) or key not in CODES:
             continue
         if (
             abs(x[max(0, int((t - 0.04) * sr)) : int((t + 0.06) * sr)]).max(initial=0)
             < 0.015 * ref
         ):
             continue
-        code = mapping[key]
+        code = CODES[key]
         family = "hat" if code in "HO" else "tom" if code in "TF" else code
         if (i, family) not in selected or q > selected[i, family][3]:
             selected[i, family] = (t, key, v, q)
@@ -62,7 +63,7 @@ def model_hits(song, x, sr, probabilities, velocities):
     events = []
     lanes = [""] * (len(s["barStartSec"]) * 16)
     for (i, _), (t, k, v, q) in sorted(selected.items()):
-        code = mapping[k]
+        code = CODES[k]
         lanes[i] += code
         events.append(
             {
