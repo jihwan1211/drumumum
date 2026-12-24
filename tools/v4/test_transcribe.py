@@ -17,6 +17,7 @@ from transcribe import (
     CACHE_FILES,
     REPO,
     external,
+    move,
     parser,
     run,
     validate_cache,
@@ -204,6 +205,22 @@ class LocalIO(unittest.TestCase):
         (folder / CACHE_FILES[-1]).write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "Cache file changed"):
             validate_cache(folder, self.source)
+
+    def test_move_waits_for_a_scanner_to_release_the_folder(self):
+        folder = self.root / "result"
+        folder.mkdir()
+        rename = Path.rename
+        attempts = iter([PermissionError, PermissionError, rename])
+
+        def busy(source, target):
+            step = next(attempts)
+            if step is not rename:
+                raise step
+            return rename(source, target)
+
+        with patch.object(Path, "rename", busy), patch("transcribe.sleep"):
+            move(folder, self.root / "악보")
+        self.assertEqual({p.name for p in self.root.iterdir()}, {"입력.mp3", "악보"})
 
     def test_no_partial_output_when_arrangement_fails(self):
         out = self.root / "악보"

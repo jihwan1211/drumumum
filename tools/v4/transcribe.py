@@ -7,7 +7,7 @@ import struct
 import sys
 import tempfile
 from pathlib import Path
-from time import perf_counter
+from time import perf_counter, sleep
 
 import audio_analysis as audio
 import detection
@@ -33,6 +33,17 @@ def external(path):
     if resolved.is_relative_to(REPO):
         raise ValueError("Choose an output or cache directory outside this repository")
     return resolved
+
+
+def move(source, target):
+    """Rename a finished folder. Windows refuses while a scanner reads a new file."""
+    for wait in (0.1, 0.3, 1, 3):
+        try:
+            source.rename(target)
+            return
+        except PermissionError:
+            sleep(wait)
+    source.rename(target)
 
 
 def validate_cache(cache, source):
@@ -68,7 +79,7 @@ def prepare(source, cache, args):
         report = audio.analyze(source, args.demucs, args.dettato, stage, args.threads)
         if cache.exists():
             raise FileExistsError(cache)
-        stage.rename(cache)
+        move(stage, cache)
     return report
 
 
@@ -154,10 +165,10 @@ def run(args):
         )
         write(result / "run.json", summary)
         if args.keep_work:
-            work.rename(result / "work")
+            move(work, result / "work")
         if out.exists():
             raise FileExistsError(out)
-        result.rename(out)
+        move(result, out)
     print(f"V4 ready: {out}", flush=True)
     return summary
 
