@@ -1,6 +1,7 @@
 """Regression checks without audio, pretrained models or a running service."""
 
 import unittest
+from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -10,8 +11,17 @@ import numpy as np
 from arranger import contours, tie_break_hands
 from detection import downbeat, tempo
 
+import levels
 from fusion import confirm, decode, score, screen
-from transcribe import CACHE_FILES, REPO, external, parser, run, validate_cache, write
+from transcribe import (
+    CACHE_FILES,
+    REPO,
+    external,
+    parser,
+    run,
+    validate_cache,
+    write,
+)
 
 
 def groove(bpm):
@@ -112,6 +122,41 @@ class Timing(unittest.TestCase):
         self.assertIn("S", slots[0])
         self.assertNotIn("H", slots[0])
         self.assertNotEqual(assigned[0, "S"], assigned[0.5, "T"])
+
+
+class Levels(unittest.TestCase):
+    def grades(self, bar):
+        """Four equal bars given as {step: codes}, reduced to every level."""
+        notes = [
+            (2.0 * b + step / 8, {"K": 36, "S": 38, "H": 42, "O": 46}[c], 90, 0.95)
+            for b in range(4)
+            for step, codes in bar.items()
+            for c in codes
+        ]
+        played, _ = levels.solo(score(sorted(notes), 120, 0, 8, "t", "a"))
+        return {
+            g: Counter((e["step"], e["code"]) for e in levels.grade(played, g)["events"])
+            for g in ("beginner", "middle", "advanced")
+        }
+
+    def test_quarter_note_groove_is_not_filled_with_eighths(self):
+        grades = self.grades({0: "KO", 4: "SO", 8: "KO", 12: "SO"})
+        self.assertEqual(grades["middle"], grades["advanced"])
+        self.assertEqual({s for s, _ in grades["beginner"]}, {0, 4, 8, 12})
+
+    def test_open_hats_survive_without_a_closing_stroke(self):
+        advanced = self.grades({0: "KO", 4: "SO", 8: "KO", 12: "SO"})["advanced"]
+        self.assertEqual(sum(n for (_, c), n in advanced.items() if c == "O"), 16)
+
+    def test_half_time_backbeat_stays_on_beat_three(self):
+        beginner = self.grades({0: "KH", 2: "H", 4: "H", 6: "KH", 8: "SH", 10: "H", 12: "H", 14: "H"})["beginner"]
+        self.assertEqual({s for s, c in beginner if c == "S"}, {8})
+
+    def test_easier_levels_never_have_more_notes(self):
+        sixteenths = {i: ("K" if i % 8 == 0 else "S" if i % 8 == 4 else "") + "H" for i in range(16)}
+        grades = self.grades(sixteenths)
+        self.assertLess(grades["beginner"].total(), grades["advanced"].total())
+        self.assertLessEqual(grades["middle"].total(), grades["advanced"].total())
 
 
 class LocalIO(unittest.TestCase):

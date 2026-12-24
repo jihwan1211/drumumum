@@ -81,6 +81,18 @@ def grade(song, level):
     def has(r, keys):
         return bool(set(r) & set(keys))
 
+    def pulse(st):
+        """Eighth-note slots where this bar, or most of its four-bar part, keeps time."""
+        part = [src[b : b + 16] for b in range(st // 64 * 64, min(st // 64 * 64 + 64, n), 16)]
+        lane = {j for j in range(0, 16, 2) if has(src[st + j], "HOC")}
+        if len(lane) >= 2:
+            lane |= {
+                j
+                for j in range(0, 16, 2)
+                if 2 * sum(has(bar[j], "HOC") for bar in part) > len(part)
+            }
+        return lane | {j for j in (4, 8, 12) if {j - 2, j + 2} <= lane}
+
     for st in range(0, n, 16):
         old = src[st : st + 16]
         if level == "advanced":
@@ -93,6 +105,7 @@ def grade(song, level):
         shells = sum(has(r, "SRTF") for r in old)
         hats = sum(has(r, "HOC") for r in old)
         fill = sum(has(r, "SRTF") for r in old[12:]) >= 2
+        lane = pulse(st)
         groove = (len(active) >= 4 and kicks >= 2 and shells >= 1) or (
             len(active) >= 5 and hats >= 3 and kicks >= 1
         )
@@ -104,9 +117,7 @@ def grade(song, level):
             candidates = sorted({snap(j) for j in active if "K" in old[j]})
             four = all("K" in old[j] for j in range(0, 16, 4))
             if groove and not four:
-                candidates = [j for j in candidates if j not in (4, 12)]
-                if not candidates:
-                    candidates = [0, 8]
+                candidates = [j for j in candidates if j not in (4, 12)] or candidates
             if four:
                 candidates = sorted(
                     [0, 4, 8, 12] + [j for j in candidates if j % 4 == 2][:1]
@@ -117,17 +128,14 @@ def grade(song, level):
                 a[st + j]["K"] = 99 if j % 4 == 0 else 86
             if groove:
                 for j in range(0, 16, 2):
-                    if j > max(active) + 2 and max(active) < 12:
-                        break
-                    if j < min(active) - 1:
-                        continue
                     if fill and j >= 12:
                         continue
-                    crash = j == 0 and "C" in old[0]
-                    a[st + j]["C" if crash else "H"] = (
-                        91 if crash else (69 if j % 4 == 0 else 54)
-                    )
-                    if j in (4, 12) and shells:
+                    if j in lane:
+                        crash = j == 0 and "C" in old[0]
+                        a[st + j]["C" if crash else "H"] = (
+                            91 if crash else (69 if j % 4 == 0 else 54)
+                        )
+                    if j % 4 == 0 and has(old[j], "SR"):
                         a[st + j]["S"] = 92
             else:
                 for j in active:
@@ -172,18 +180,20 @@ def grade(song, level):
                         and not (fill and j >= 12)
                     ):
                         continue
-                    c = "H" if k == "O" and j < 8 else "S" if k == "R" else k
+                    c = "S" if k == "R" else k
                     dst[c] = r[k]
             if groove:
-                for j in range(0, 16, 2):
+                # The hand limit removes the hi-hat under a snare in a sixteenth-note groove.
+                for j in (4, 8, 12):
                     i = st + j
-                    if j < min(active) or j > max(active) + 1 or (fill and j >= 12):
+                    if fill and j >= 12:
                         continue
                     if (
-                        not has(a[i], "HOCFT")
+                        has(old[j - 1], "HO")
+                        and has(old[j + 1], "HO")
+                        and not has(a[i], "HOCFT")
                         and (i == 0 or not hands(i - 1))
                         and not hands(i + 1)
-                        and (hats >= 2 or j % 4 == 0)
                     ):
                         a[i]["H"] = 66 if not j % 4 else 54
                 # Keep the original backbeat even when very soft.
