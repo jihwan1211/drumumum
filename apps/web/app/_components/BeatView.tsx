@@ -1,8 +1,8 @@
 import type { Hit } from "@drumrumrum/contracts";
-import { drumCode } from "../_utils/drumCode";
-import { positions } from "../constants";
-import type { Hand } from "../types";
-import HeadView from "./HeadView";
+import HeadView from "@/_components/HeadView";
+import { drumCode } from "@/_utils/drumCode";
+import { positions } from "@/constants";
+import type { Hand } from "@/types";
 
 type SymbolSlot = { index: number; depth: number };
 const beamLevels = [0, 1, 2] as const;

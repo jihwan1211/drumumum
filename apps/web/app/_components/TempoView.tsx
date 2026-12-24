@@ -1,6 +1,6 @@
 import { Minus, Plus, RotateCcw } from "lucide-react";
 import { useState } from "react";
-import { roundBpm } from "../_utils/roundBpm";
+import { roundBpm } from "@/_utils/roundBpm";
 
 const MIN_BPM = 30;
 const MAX_BPM = 300;

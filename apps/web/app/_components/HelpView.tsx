@@ -1,10 +1,10 @@
 "use client";
 import { BookOpen, X } from "lucide-react";
 import { useRef } from "react";
-import { drumCode } from "../_utils/drumCode";
-import { STAFF_LINE_YS } from "../constants";
-import type { DrumCode } from "../types";
-import HeadView from "./HeadView";
+import HeadView from "@/_components/HeadView";
+import { drumCode } from "@/_utils/drumCode";
+import { STAFF_LINE_YS } from "@/constants";
+import type { DrumCode } from "@/types";
 
 const names: Record<DrumCode, string> = {
   H: "닫힌 하이햇",

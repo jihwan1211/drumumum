@@ -1,10 +1,10 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { gradeLabel } from "../../../_utils/catalogApi";
-import { usePublishedScore } from "../hooks/api/usePublishedScore";
-import type { Song } from "../types";
-import ScorePlayerController from "./ScorePlayerController";
+import ScorePlayerController from "@/_domain/scoreViewer/controller/ScorePlayerController";
+import { usePublishedScore } from "@/_domain/scoreViewer/hooks/api/usePublishedScore";
+import type { Song } from "@/_domain/scoreViewer/types";
+import { gradeLabel } from "@/_utils/catalogApi";
 
 export default function ScoreViewerController({ song }: { song: Song }) {
   const params = useSearchParams();

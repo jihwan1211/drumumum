@@ -6,9 +6,9 @@ import {
   id as songId,
 } from "@drumrumrum/contracts/api";
 import { useEffect, useState } from "react";
-import { CatalogError, readCatalog } from "../../../../_utils/catalogApi";
-import type { Bars } from "../../../../types";
-import { toBars } from "../../utils/toBars";
+import { toBars } from "@/_domain/scoreViewer/utils/toBars";
+import { CatalogError, readCatalog } from "@/_utils/catalogApi";
+import type { Bars } from "@/types";
 
 type Loaded = { song: SongDetail; level: number; bars: Bars; events: Hit[] };
 export async function loadScore(

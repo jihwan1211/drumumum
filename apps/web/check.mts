@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
-import { positions } from "./app/constants";
+import { positions } from "@/constants";
 
 const samples = process.env.DRUMLY_SAMPLE_DIR ?? "../../samples";
 mkdirSync(samples, { recursive: true });

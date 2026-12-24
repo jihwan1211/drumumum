@@ -1,5 +1,5 @@
-import LandingController from "./_domain/landing/controller/LandingController";
-import "./_domain/landing/landing.css";
+import LandingController from "@/_domain/landing/controller/LandingController";
+import "@/_domain/landing/landing.css";
 export const metadata = {
   title: "Drumly | 무료 드럼 악보 검색과 인쇄",
   description:

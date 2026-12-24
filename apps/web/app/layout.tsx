@@ -1,5 +1,5 @@
 import "pretendard/dist/web/variable/pretendardvariable.css";
-import "./style.css";
+import "@/style.css";
 export const metadata = {
   title: "악보 뷰어 | Drumly",
   description: "난이도별 드럼 악보를 연습하고 인쇄하세요.",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import song from "./app/song.json" with { type: "json" };
+import song from "@/song.json" with { type: "json" };
 
 test("곡 구조", () => {
   assert.ok(Number.isFinite(song.bpm) && song.bpm > 0);

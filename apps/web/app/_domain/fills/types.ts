@@ -1,4 +1,4 @@
-import type { Bars } from "../../types";
+import type { Bars } from "@/types";
 export interface Exercise {
   rhythm: string;
   title: string;

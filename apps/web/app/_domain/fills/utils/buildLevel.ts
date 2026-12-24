@@ -1,8 +1,8 @@
-import { BEATS_PER_BAR } from "../../../constants";
-import type { Bars } from "../../../types";
-import { grooves } from "../grooves";
-import type { LevelPatterns } from "../patterns";
-import type { Exercise } from "../types";
+import { grooves } from "@/_domain/fills/grooves";
+import type { LevelPatterns } from "@/_domain/fills/patterns";
+import type { Exercise } from "@/_domain/fills/types";
+import { BEATS_PER_BAR } from "@/constants";
+import type { Bars } from "@/types";
 
 export function buildLevel({ name, patterns }: LevelPatterns) {
   const bars: Bars = [];

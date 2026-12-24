@@ -1,5 +1,5 @@
-import type { Bars } from "../types";
-import { drumCode } from "./drumCode";
+import { drumCode } from "@/_utils/drumCode";
+import type { Bars } from "@/types";
 export const STEPS_PER_BEAT = 12;
 export function notesAtStep(bars: Bars, step: number) {
   const beats = bars.flat();

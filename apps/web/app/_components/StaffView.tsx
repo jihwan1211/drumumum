@@ -1,8 +1,8 @@
 import type { Hit } from "@drumrumrum/contracts";
-import { BARS_PER_ROW, BEATS_PER_BAR, STAFF_LINE_YS } from "../constants";
-import type { Bars, Hand, LoopSelection } from "../types";
-import BeatView from "./BeatView";
-import MeterView from "./MeterView";
+import BeatView from "@/_components/BeatView";
+import MeterView from "@/_components/MeterView";
+import { BARS_PER_ROW, BEATS_PER_BAR, STAFF_LINE_YS } from "@/constants";
+import type { Bars, Hand, LoopSelection } from "@/types";
 
 const STEPS_PER_BEAT = 4;
 const METER_WIDTH = 16;

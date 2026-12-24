@@ -1,13 +1,13 @@
 import type { Hit } from "@drumrumrum/contracts";
-import type { BarRange, Bars } from "../../types";
+import { scheduleSound } from "@/_utils/audio/scheduleSound";
 import {
   barStarts,
   notesAtStep,
   STEPS_PER_BEAT,
   toBeats,
   toPosition,
-} from "../rhythm";
-import { scheduleSound } from "./scheduleSound";
+} from "@/_utils/rhythm";
+import type { BarRange, Bars } from "@/types";
 
 const LOOKAHEAD_SECONDS = 0.1;
 const START_DELAY_SECONDS = 0.04;

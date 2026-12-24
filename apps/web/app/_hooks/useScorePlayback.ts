@@ -1,8 +1,8 @@
-import { barStarts, toBeats } from "../_utils/rhythm";
-import { BARS_PER_ROW } from "../constants";
-import type { Bars } from "../types";
-import { type PlaybackOptions, usePlayback } from "./usePlayback";
-import { usePlaybackAutoScroll } from "./usePlaybackAutoScroll";
+import { type PlaybackOptions, usePlayback } from "@/_hooks/usePlayback";
+import { usePlaybackAutoScroll } from "@/_hooks/usePlaybackAutoScroll";
+import { barStarts, toBeats } from "@/_utils/rhythm";
+import { BARS_PER_ROW } from "@/constants";
+import type { Bars } from "@/types";
 
 export function useScorePlayback(
   bars: Bars,

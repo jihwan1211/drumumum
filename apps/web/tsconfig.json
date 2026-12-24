@@ -4,6 +4,7 @@
     "lib": ["dom", "dom.iterable", "esnext"],
     "jsx": "react-jsx",
     "incremental": true,
+    "paths": { "@/*": ["./app/*"] },
     "plugins": [{ "name": "next" }]
   },
   "include": [

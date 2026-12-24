@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import type { LoopSelection } from "../types";
+import type { LoopSelection } from "@/types";
 
 const off = { mode: "off" } as const;
 

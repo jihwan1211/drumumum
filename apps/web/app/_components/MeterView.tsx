@@ -1,4 +1,4 @@
-import { BEATS_PER_BAR } from "../constants";
+import { BEATS_PER_BAR } from "@/constants";
 
 export default function MeterView({ x, beats }: { x: number; beats: number }) {
   return (

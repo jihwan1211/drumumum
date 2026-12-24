@@ -1,7 +1,7 @@
 import type { Difficulty } from "@drumrumrum/contracts";
 import { catalog } from "@drumrumrum/contracts/api";
 import { useEffect, useState } from "react";
-import { readCatalog } from "../../../../_utils/catalogApi";
+import { readCatalog } from "@/_utils/catalogApi";
 
 type Page = ReturnType<typeof catalog.parse>;
 export function useCatalog(

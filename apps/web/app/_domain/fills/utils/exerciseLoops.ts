@@ -1,5 +1,5 @@
-import type { BarRange } from "../../../types";
-import { BARS_PER_EXERCISE } from "../constants";
+import { BARS_PER_EXERCISE } from "@/_domain/fills/constants";
+import type { BarRange } from "@/types";
 
 export function exerciseLoops(row: number, range: BarRange | null) {
   const start = row * BARS_PER_EXERCISE;

@@ -1,6 +1,6 @@
 import type { Hit, ShortBar } from "@drumrumrum/contracts";
-import { BEATS_PER_BAR } from "../../../constants";
-import type { Bars } from "../../../types";
+import { BEATS_PER_BAR } from "@/constants";
+import type { Bars } from "@/types";
 
 // Empty tokens are timed rests. Keep subdivisions as sparse as possible.
 export function toBars(

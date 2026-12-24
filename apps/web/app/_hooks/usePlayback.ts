@@ -1,8 +1,8 @@
 import type { Hit } from "@drumrumrum/contracts";
 import { useCallback, useState } from "react";
-import type { Bars } from "../types";
-import { useAudioPlayback } from "./useAudioPlayback";
-import { useBarLoop } from "./useBarLoop";
+import { useAudioPlayback } from "@/_hooks/useAudioPlayback";
+import { useBarLoop } from "@/_hooks/useBarLoop";
+import type { Bars } from "@/types";
 
 export interface PlaybackOptions {
   events?: readonly Hit[];

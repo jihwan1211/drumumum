@@ -6,7 +6,7 @@ import {
   type SongDetail,
 } from "@drumrumrum/contracts/api";
 import { chromium } from "playwright-core";
-import { BEATS_PER_BAR, positions } from "./app/constants";
+import { BEATS_PER_BAR, positions } from "@/constants";
 
 const base = "http://127.0.0.1:3147";
 const checkV4 = process.argv.includes("--v4");

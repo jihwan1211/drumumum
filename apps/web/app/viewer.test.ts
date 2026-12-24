@@ -3,14 +3,14 @@ import test from "node:test";
 import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import HelpView from "./_components/HelpView";
-import StaffView from "./_components/StaffView";
-import ToolbarView from "./_components/ToolbarView";
-import { searchTracks } from "./_domain/landing/catalog";
-import { useBarLoop } from "./_hooks/useBarLoop";
-import { usePlayback } from "./_hooks/usePlayback";
-import { formatTime } from "./_utils/formatTime";
-import { notesAtStep } from "./_utils/rhythm";
+import HelpView from "@/_components/HelpView";
+import StaffView from "@/_components/StaffView";
+import ToolbarView from "@/_components/ToolbarView";
+import { searchTracks } from "@/_domain/landing/catalog";
+import { useBarLoop } from "@/_hooks/useBarLoop";
+import { usePlayback } from "@/_hooks/usePlayback";
+import { formatTime } from "@/_utils/formatTime";
+import { notesAtStep } from "@/_utils/rhythm";
 
 const dom = new JSDOM('<div id="root"></div>');
 const document = dom.window.document;
@@ -324,9 +324,9 @@ test("악보 검색은 공백과 대소문자를 무시하고 난이도와 저�
   assert.deepEqual(searchTracks("day6", "중급", []), []);
 });
 
-import ScoreRowView from "./_components/ScoreRowView";
-import { loadScore } from "./_domain/scoreViewer/hooks/api/usePublishedScore";
-import { toBars } from "./_domain/scoreViewer/utils/toBars";
+import ScoreRowView from "@/_components/ScoreRowView";
+import { loadScore } from "@/_domain/scoreViewer/hooks/api/usePublishedScore";
+import { toBars } from "@/_domain/scoreViewer/utils/toBars";
 
 test("V3의 빈 마디, 16분 엇박, 동시 타격을 재생 그리드에 맞춘다", () => {
   const kick = {

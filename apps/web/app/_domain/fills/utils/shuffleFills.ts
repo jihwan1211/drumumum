@@ -1,6 +1,6 @@
-import { BEATS_PER_BAR } from "../../../constants";
-import { BARS_PER_EXERCISE } from "../constants";
-import type { Practice } from "../types";
+import { BARS_PER_EXERCISE } from "@/_domain/fills/constants";
+import type { Practice } from "@/_domain/fills/types";
+import { BEATS_PER_BAR } from "@/constants";
 
 // Fisher–Yates followed by swaps for any fills still in their previous row.
 function shuffleRows(rows: number[], random: () => number) {

@@ -1,14 +1,14 @@
 "use client";
 import { useMemo } from "react";
-import PlaybackControlsView from "../../../_components/PlaybackControlsView";
-import ScoreView from "../../../_components/ScoreView";
-import ToolbarView from "../../../_components/ToolbarView";
-import { useFullscreen } from "../../../_hooks/useFullscreen";
-import { useFillPractice } from "../hooks/useFillPractice";
-import type { Practice } from "../types";
-import { exerciseLoops } from "../utils/exerciseLoops";
-import ExerciseHeaderView from "../view/ExerciseHeaderView";
-import PracticeOptionsView from "../view/PracticeOptionsView";
+import PlaybackControlsView from "@/_components/PlaybackControlsView";
+import ScoreView from "@/_components/ScoreView";
+import ToolbarView from "@/_components/ToolbarView";
+import { useFillPractice } from "@/_domain/fills/hooks/useFillPractice";
+import type { Practice } from "@/_domain/fills/types";
+import { exerciseLoops } from "@/_domain/fills/utils/exerciseLoops";
+import ExerciseHeaderView from "@/_domain/fills/view/ExerciseHeaderView";
+import PracticeOptionsView from "@/_domain/fills/view/PracticeOptionsView";
+import { useFullscreen } from "@/_hooks/useFullscreen";
 
 export default function FillsController({ practice }: { practice: Practice }) {
   const { full, toggleFullscreen } = useFullscreen();

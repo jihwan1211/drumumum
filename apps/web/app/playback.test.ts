@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Hit } from "@drumrumrum/contracts";
-import { startPlayback } from "./_utils/audio/startPlayback";
+import { startPlayback } from "@/_utils/audio/startPlayback";
 
 const hit = (step: number, velocity: number): Hit => ({
   bar: 1,

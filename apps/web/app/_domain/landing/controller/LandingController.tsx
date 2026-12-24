@@ -2,15 +2,15 @@
 import { type Difficulty, difficulty } from "@drumrumrum/contracts";
 import { Bookmark, Timer } from "lucide-react";
 import { useRef, useState } from "react";
-import NavigationView from "../../../_components/NavigationView";
-import { gradeLabel } from "../../../_utils/catalogApi";
-import { roundBpm } from "../../../_utils/roundBpm";
-import { coverPosition } from "../catalog";
-import { useCatalog } from "../hooks/api/useCatalog";
-import { useBookmarks } from "../hooks/useBookmarks";
-import type { Track } from "../types";
-import MetronomeView from "../view/MetronomeView";
-import SearchView from "../view/SearchView";
+import NavigationView from "@/_components/NavigationView";
+import { coverPosition } from "@/_domain/landing/catalog";
+import { useCatalog } from "@/_domain/landing/hooks/api/useCatalog";
+import { useBookmarks } from "@/_domain/landing/hooks/useBookmarks";
+import type { Track } from "@/_domain/landing/types";
+import MetronomeView from "@/_domain/landing/view/MetronomeView";
+import SearchView from "@/_domain/landing/view/SearchView";
+import { gradeLabel } from "@/_utils/catalogApi";
+import { roundBpm } from "@/_utils/roundBpm";
 export default function LandingController() {
   const [query, setQuery] = useState("");
   const [saved, setSaved] = useState(false);

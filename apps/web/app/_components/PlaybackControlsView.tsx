@@ -1,8 +1,8 @@
 import { Pause, Play, Repeat, RepeatOff, SkipBack, Timer } from "lucide-react";
-import type { LoopSelection } from "../types";
-import { formatTime } from "../_utils/formatTime";
-import LoopBannerView from "./LoopBannerView";
-import TempoView from "./TempoView";
+import LoopBannerView from "@/_components/LoopBannerView";
+import TempoView from "@/_components/TempoView";
+import { formatTime } from "@/_utils/formatTime";
+import type { LoopSelection } from "@/types";
 
 const repeatModes = {
   off: {

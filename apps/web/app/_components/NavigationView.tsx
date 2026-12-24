@@ -1,7 +1,7 @@
 import { AudioLines } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import HelpView from "./HelpView";
+import HelpView from "@/_components/HelpView";
 export default function NavigationView({
   fills = false,
   children,

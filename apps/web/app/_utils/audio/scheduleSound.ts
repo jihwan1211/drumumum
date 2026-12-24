@@ -1,4 +1,4 @@
-import type { DrumCode } from "../../types";
+import type { DrumCode } from "@/types";
 
 type Sound = DrumCode | "R" | "M";
 const MAX_VELOCITY = 127;

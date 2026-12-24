@@ -1,7 +1,7 @@
-import { BEATS_PER_BAR } from "../../../constants";
-import type { Bars, Hand } from "../../../types";
-import { BARS_PER_EXERCISE } from "../constants";
-import type { Exercise } from "../types";
+import { BARS_PER_EXERCISE } from "@/_domain/fills/constants";
+import type { Exercise } from "@/_domain/fills/types";
+import { BEATS_PER_BAR } from "@/constants";
+import type { Bars, Hand } from "@/types";
 
 export function fillHands(bars: Bars, exercises: Exercise[]): Hand[][][] {
   return exercises.flatMap(({ length }, row) => {

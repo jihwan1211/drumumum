@@ -1,4 +1,4 @@
-import { tracks } from "./constants";
+import { tracks } from "@/_domain/landing/constants";
 export const coverPosition = (index: number) =>
   `${(index % 3) * 49.5 + 0.5}% ${Math.floor(index / 3) * 49.5 + 0.5}%`;
 const normalize = (value: string) => value.toLowerCase().replace(/\s/g, "");

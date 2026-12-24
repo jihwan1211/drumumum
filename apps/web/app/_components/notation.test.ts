@@ -4,9 +4,9 @@ import type { Hit } from "@drumrumrum/contracts";
 import { JSDOM } from "jsdom";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import BeatView from "./BeatView";
-import HelpView from "./HelpView";
-import ScoreView from "./ScoreView";
+import BeatView from "@/_components/BeatView";
+import HelpView from "@/_components/HelpView";
+import ScoreView from "@/_components/ScoreView";
 
 test("V4 표현과 32분음표를 같은 마디의 인쇄 및 모바일 오선에만 표시한다", () => {
   const base: Hit = {

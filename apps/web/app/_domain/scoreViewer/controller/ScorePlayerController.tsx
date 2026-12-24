@@ -1,11 +1,11 @@
 import type { Hit } from "@drumrumrum/contracts";
 import { useMemo } from "react";
-import PlaybackControlsView from "../../../_components/PlaybackControlsView";
-import ScoreView from "../../../_components/ScoreView";
-import ToolbarView from "../../../_components/ToolbarView";
-import { useFullscreen } from "../../../_hooks/useFullscreen";
-import { useScorePlayback } from "../../../_hooks/useScorePlayback";
-import type { Bars } from "../../../types";
+import PlaybackControlsView from "@/_components/PlaybackControlsView";
+import ScoreView from "@/_components/ScoreView";
+import ToolbarView from "@/_components/ToolbarView";
+import { useFullscreen } from "@/_hooks/useFullscreen";
+import { useScorePlayback } from "@/_hooks/useScorePlayback";
+import type { Bars } from "@/types";
 
 function printScore() {
   window.print();

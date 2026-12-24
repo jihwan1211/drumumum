@@ -12,7 +12,7 @@ test("소수 BPM은 한 자리로 보여 주고 원래 값은 직접 바꿀 때�
   // React decides how to handle input events when it loads, so the DOM comes first.
   const { act, createElement } = await import("react");
   const { createRoot } = await import("react-dom/client");
-  const { default: TempoView } = await import("./TempoView");
+  const { default: TempoView } = await import("@/_components/TempoView");
 
   const container = dom.window.document.getElementById("root");
   assert.ok(container);

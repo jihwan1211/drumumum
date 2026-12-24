@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { useAudioPlayback } from "../../../_hooks/useAudioPlayback";
-import { roundBpm } from "../../../_utils/roundBpm";
-import { BEATS_PER_BAR } from "../../../constants";
-import { coverPosition } from "../catalog";
-import type { Track } from "../types";
+import { coverPosition } from "@/_domain/landing/catalog";
+import type { Track } from "@/_domain/landing/types";
+import { useAudioPlayback } from "@/_hooks/useAudioPlayback";
+import { roundBpm } from "@/_utils/roundBpm";
+import { BEATS_PER_BAR } from "@/constants";
 
 const emptyBar = [Array<string>(BEATS_PER_BAR).fill("")];
 export default function MetronomeView({

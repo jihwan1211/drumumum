@@ -1,10 +1,9 @@
 import type { Hit } from "@drumrumrum/contracts";
 import { Music2 } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
-
-import { roundBpm } from "../_utils/roundBpm";
-import type { Bars, Hand, LoopSelection } from "../types";
-import ScoreRowView from "./ScoreRowView";
+import ScoreRowView from "@/_components/ScoreRowView";
+import { roundBpm } from "@/_utils/roundBpm";
+import type { Bars, Hand, LoopSelection } from "@/types";
 
 interface Props {
   title: string;

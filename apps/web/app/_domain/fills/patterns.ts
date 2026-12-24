@@ -1,4 +1,4 @@
-import type { grooves } from "./grooves";
+import type { grooves } from "@/_domain/fills/grooves";
 
 type Pattern = readonly [
   rhythm: keyof typeof grooves,

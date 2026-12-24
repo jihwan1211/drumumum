@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { practice } from "./practice";
-import type { Exercise } from "./types";
-import { buildLevel } from "./utils/buildLevel";
-import { exerciseLoops } from "./utils/exerciseLoops";
-import { fillHands } from "./utils/fillHands";
-import { shuffleFills } from "./utils/shuffleFills";
+import { practice } from "@/_domain/fills/practice";
+import type { Exercise } from "@/_domain/fills/types";
+import { buildLevel } from "@/_domain/fills/utils/buildLevel";
+import { exerciseLoops } from "@/_domain/fills/utils/exerciseLoops";
+import { fillHands } from "@/_domain/fills/utils/fillHands";
+import { shuffleFills } from "@/_domain/fills/utils/shuffleFills";
 
 test("한 줄 반복은 두 마디, 필인 반복은 둘째 마디만 선택한다", () => {
   const range = { start: 3, end: 4 };

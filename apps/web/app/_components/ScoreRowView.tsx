@@ -1,8 +1,8 @@
 import type { Hit } from "@drumrumrum/contracts";
 import { memo, type ReactNode } from "react";
-import { BARS_PER_ROW } from "../constants";
-import type { Bars, Hand, LoopSelection } from "../types";
-import StaffView from "./StaffView";
+import StaffView from "@/_components/StaffView";
+import { BARS_PER_ROW } from "@/constants";
+import type { Bars, Hand, LoopSelection } from "@/types";
 
 const MOBILE_BARS = BARS_PER_ROW / 2;
 

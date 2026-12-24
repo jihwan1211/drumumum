@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useState } from "react";
-import { useScorePlayback } from "../../../_hooks/useScorePlayback";
-import { BARS_PER_EXERCISE } from "../constants";
-import type { Practice } from "../types";
-import { fillHands } from "../utils/fillHands";
-import { shuffleFills } from "../utils/shuffleFills";
+import { BARS_PER_EXERCISE } from "@/_domain/fills/constants";
+import type { Practice } from "@/_domain/fills/types";
+import { fillHands } from "@/_domain/fills/utils/fillHands";
+import { shuffleFills } from "@/_domain/fills/utils/shuffleFills";
+import { useScorePlayback } from "@/_hooks/useScorePlayback";
 
 export function useFillPractice(practice: Practice) {
   const [level, setLevel] = useState(0);

@@ -1,5 +1,5 @@
-import { positions } from "../constants";
-import type { DrumCode } from "../types";
+import { positions } from "@/constants";
+import type { DrumCode } from "@/types";
 
 export default function HeadView({
   code,

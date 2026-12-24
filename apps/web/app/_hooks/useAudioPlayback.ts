@@ -1,7 +1,7 @@
 import type { Hit } from "@drumrumrum/contracts";
 import { useEffect, useEffectEvent, useRef } from "react";
-import { startPlayback } from "../_utils/audio/startPlayback";
-import type { Bars, LoopSelection } from "../types";
+import { startPlayback } from "@/_utils/audio/startPlayback";
+import type { Bars, LoopSelection } from "@/types";
 
 interface Options {
   bars: Bars;

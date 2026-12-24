@@ -1,7 +1,7 @@
 import { Suspense } from "react";
-import NavigationView from "../_components/NavigationView";
-import ScoreViewerController from "../_domain/scoreViewer/controller/ScoreViewerController";
-import song from "../song.json";
+import NavigationView from "@/_components/NavigationView";
+import ScoreViewerController from "@/_domain/scoreViewer/controller/ScoreViewerController";
+import song from "@/song.json";
 export default function Page() {
   return (
     <>

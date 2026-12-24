@@ -1,4 +1,4 @@
-import type { Track } from "./types";
+import type { Track } from "@/_domain/landing/types";
 export const tracks: Track[] = [
   {
     title: "한 페이지가 될 수 있게",
