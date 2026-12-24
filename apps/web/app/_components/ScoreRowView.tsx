@@ -40,6 +40,7 @@ export default memo(function ScoreRowView({
       {heading ?? <span className="part">{part}</span>}
       <StaffView
         bars={bars.slice(start, start + barsPerRow)}
+        previousBeats={bars[start - 1]?.length}
         eventsByBar={eventsByBar}
         row={i}
         barsPerRow={barsPerRow}
@@ -58,6 +59,7 @@ export default memo(function ScoreRowView({
           compact
           offset={offset}
           bars={bars.slice(start + offset, start + offset + MOBILE_BARS)}
+          previousBeats={bars[start + offset - 1]?.length}
           eventsByBar={eventsByBar}
           row={i}
           barsPerRow={barsPerRow}

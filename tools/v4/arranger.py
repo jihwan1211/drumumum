@@ -11,6 +11,8 @@ import numpy as np
 import soundfile as sf
 from signal_audit import evidence
 
+from bar_grid import BarGrid
+
 GRADES = ["beginner", "middle", "advanced"]
 SHELL = "SRTF"
 
@@ -191,7 +193,8 @@ class Song:
             raise ValueError("Missing tempo or bar grid")
         for grade, score in zip(GRADES, self.scores):
             if "dynamics" in score or any(
-                score[key] != s[key] for key in ("bpm", "barStartSec", "audioOffsetSec")
+                score.get(key) != s.get(key)
+                for key in ("bpm", "barStartSec", "audioOffsetSec", "shortBars")
             ):
                 raise ValueError(
                     f"Expected V3 with matching tempo and timing for {grade}"
@@ -216,14 +219,14 @@ class Song:
         s = self.scores[-1]
         self.bpm = s["bpm"]
         self.dt = 15 / self.bpm
-        self.start = s["audioOffsetSec"]
+        self.grid = BarGrid.of(s)
         self.n = n = len(self.fused)
         if n != 16 * len(s["barStartSec"]):
             raise ValueError("Analysis and V3 score lengths differ")
         self.ev = evidence(s, analysis)
         bands = np.load(analysis / "bands.npy")
         # Robust local evidence in each attack window, preserving the unnormalised contour.
-        m = np.rint((self.start + np.arange(n) * self.dt) * 300).astype(int)
+        m = np.rint(self.grid.seconds(np.arange(n)) * 300).astype(int)
 
         def band(ix):
             a = np.linalg.norm(bands[:, ix], axis=1)
@@ -321,7 +324,7 @@ class Song:
                     stem.seek(
                         max(
                             0,
-                            round((self.start + i * self.dt - 0.02) * stem.samplerate),
+                            round((self.grid.seconds(i) - 0.02) * stem.samplerate),
                         )
                     )
                     x = stem.read(round(0.1 * stem.samplerate))
@@ -476,7 +479,7 @@ class Song:
         notes = {
             i: r
             for i, r in enumerate(g)
-            if r and round(self.start + i * self.dt, 6) <= base["durationSec"]
+            if r and self.grid.holds(i) and self.grid.written(i) <= base["durationSec"]
         }
         extras = {}
         for e in self.ev.get("extra", []):
@@ -488,7 +491,8 @@ class Song:
                 or c not in SHELL
                 or e["confidence"] < 0.70
                 or i >= self.n
-                or round(self.start + i * self.dt, 6) > base["durationSec"]
+                or not self.grid.holds(i)
+                or self.grid.written(i) > base["durationSec"]
                 or (i % 1 and self.dt < 0.098)
             ):
                 continue
@@ -508,7 +512,9 @@ class Song:
             extras[i] = e
         if not notes:
             raise ValueError(f"No playable hits for {level}")
-        assign = tie_break_hands(notes, self.dt)
+        # Slots skip over the missing end of a short bar. Hands need the real distance.
+        at = {i: float(self.grid.sixteenths(i)) for i in notes}
+        assign = tie_break_hands({at[i]: r for i, r in notes.items()}, self.dt)
         dyn = []
         for ids, sign in self.marks:
             sub = [i for i in ids if head(notes.get(i, {}))]
@@ -561,7 +567,7 @@ class Song:
                     and max(near) >= 80
                     and level != "beginner"
                 )
-                t = round(self.start + i * self.dt, 6)
+                t = self.grid.written(i)
                 row = {
                     "bar": bar,
                     "step": step,
@@ -569,7 +575,7 @@ class Song:
                     "articulation": written(i, k),
                     "note": gm[written(i, k)],
                     "velocity": v,
-                    "limb": "RF" if k == "K" else assign[i, k],
+                    "limb": "RF" if k == "K" else assign[at[i], k],
                     "timeSec": t,
                     "gridSec": t,
                     "accent": bool(accent),
@@ -619,28 +625,46 @@ class Song:
         mid = mido.MidiFile(type=0, ticks_per_beat=960)
         tr = mid.add_track()
         tr.append(mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(self.bpm)))
-        tr.append(mido.MetaMessage("time_signature", numerator=4, denominator=4))
+
+        def tick(slot):
+            return round(float(self.grid.sixteenths(slot)) * 240)
+
         last = 0
-        for tick, key, v in sorted(
-            (
-                round(((e["bar"] - 1) * 16 + e["step"]) * 240) + delta,
-                e["note"],
-                0 if delta else e["velocity"],
-            )
-            for e in events
-            for delta in [0, 60]
-        ):
-            tr.append(
-                mido.Message(
-                    "note_on" if v else "note_off",
-                    note=key,
-                    channel=9,
-                    velocity=v,
-                    time=tick - last,
+        beats = [n // 4 for n in self.grid.lengths]
+        meters = [
+            (tick(16 * i), -1, int(n)) for i, n in enumerate(beats) if i and n != beats[i - 1]
+        ]
+        tr.append(mido.MetaMessage("time_signature", numerator=beats[0], denominator=4))
+        for now, key, v in sorted(
+            meters
+            + [
+                (
+                    tick((e["bar"] - 1) * 16 + e["step"]) + delta,
+                    e["note"],
+                    0 if delta else e["velocity"],
                 )
-            )
-            last = tick
-        tr.append(mido.MetaMessage("end_of_track", time=self.n * 240 - last))
+                for e in events
+                for delta in [0, 60]
+            ]
+        ):
+            if key < 0:
+                tr.append(
+                    mido.MetaMessage(
+                        "time_signature", numerator=v, denominator=4, time=now - last
+                    )
+                )
+            else:
+                tr.append(
+                    mido.Message(
+                        "note_on" if v else "note_off",
+                        note=key,
+                        channel=9,
+                        velocity=v,
+                        time=now - last,
+                    )
+                )
+            last = now
+        tr.append(mido.MetaMessage("end_of_track", time=tick(self.n) - last))
         mid.save(dest / "play.mid")
         (dest / "song.json").write_text(
             json.dumps(s, ensure_ascii=False, indent=1), "utf8"

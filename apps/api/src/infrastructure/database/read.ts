@@ -50,15 +50,21 @@ export function repositories(binding: D1Database) {
           barCount: r.barCount,
           schemaVersion: r.schemaVersion,
           parts: r.parts,
+          shortBars: r.shortBars,
         })
         .from(s)
         .innerJoin(r, published)
         .where(eq(s.id, id))
         .get();
       if (!row) return undefined;
-      const { schemaVersion } = row;
+      const { schemaVersion, shortBars, ...song } = row;
       if (schemaVersion !== 1 && schemaVersion !== 2) return undefined;
-      return { ...row, timeSignature: [4, 4], schemaVersion };
+      return {
+        ...song,
+        timeSignature: [4, 4],
+        schemaVersion,
+        ...(shortBars && { shortBars }),
+      };
     },
   };
   const arrangements: ArrangementsRepository = {

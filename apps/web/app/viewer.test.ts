@@ -144,7 +144,7 @@ test("재생 위치, 일시정지, 반복, 종료 및 오디오 정리", () => {
   assert.equal(playback.playbackPosition, 0.5);
   act(() => playback.changeBpm(60));
   assert.equal(playback.playbackPosition, 0.5);
-  assert.equal(playback.secondsPerBar, 4);
+  assert.equal(playback.secondsPerBeat, 1);
   advance(1.04);
   assert.ok(Math.abs(playback.playbackPosition - 0.75) < 0.001);
   act(() => playback.changeBpm(120));
@@ -349,6 +349,47 @@ test("V3의 빈 마디, 16분 엇박, 동시 타격을 재생 그리드에 맞�
   assert.deepEqual(notesAtStep(result, 51), ["K", "S"]);
   assert.deepEqual(notesAtStep(result, 93), ["K"]);
   assert.throws(() => toBars(1, [kick]));
+});
+
+test("짧은 마디는 박 수만큼 그리고 박자가 바뀌는 자리에만 박자표를 적는다", () => {
+  const kick = {
+    bar: 4,
+    step: 4,
+    code: "K",
+    articulation: "K",
+    note: 36,
+    velocity: 90,
+  } as const;
+  const shortBars = [{ bar: 4, beats: 2 }];
+  const bars = toBars(6, [kick], shortBars);
+  assert.deepEqual(bars[3], ["", "K"]);
+  assert.equal(bars[4].length, 4);
+  assert.throws(() => toBars(6, [{ ...kick, step: 8 }], shortBars));
+  const root = createRoot(container);
+  const meters = (i: number) => {
+    act(() =>
+      root.render(
+        createElement(ScoreRowView, {
+          part: "A",
+          i,
+          barsPerRow: 4,
+          bars,
+          last: false,
+          selection: { mode: "off" },
+          playbackPosition: 3.75,
+          onSelectBar: () => {},
+        }),
+      ),
+    );
+    assert.doesNotMatch(container.innerHTML, /NaN|Infinity/);
+    return Array.from(
+      container.querySelectorAll(".wide .meter"),
+      (meter) => meter.textContent,
+    );
+  };
+  assert.deepEqual(meters(0), ["44", "24"]);
+  assert.deepEqual(meters(1), ["44"]);
+  act(() => root.unmount());
 });
 
 test("마지막 2마디에 빈 모바일 오선과 무한 좌표가 없다", () => {

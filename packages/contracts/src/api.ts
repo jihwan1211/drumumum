@@ -28,6 +28,7 @@ export const detail = summary.extend({
   barCount: score.shape.barCount,
   timeSignature: score.shape.timeSignature,
   parts: score.shape.parts,
+  shortBars: score.shape.shortBars,
   schemaVersion: score.shape.schemaVersion,
 });
 export const gradeResponse = arrangement.extend({

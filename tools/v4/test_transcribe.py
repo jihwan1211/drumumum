@@ -8,13 +8,14 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import audio_analysis as audio
+import mido
 import numpy as np
 import soundfile as sf
 from arranger import contours, tie_break_hands
 from detection import downbeat, tempo
 
 import levels
-from fusion import confirm, decode, recover, score, screen, widen
+from fusion import confirm, decode, recover, rename, score, screen, widen
 from transcribe import (
     CACHE_FILES,
     REPO,
@@ -66,7 +67,7 @@ class Timing(unittest.TestCase):
             chord = np.floor((t - start) / bar).astype(int) % 2
             backing = np.sin(2 * np.pi * np.where(chord, 220.0, 293.66) * t) * 0.1
             with self.subTest(start=start):
-                offset = downbeat(
+                offset, _ = downbeat(
                     groove(bpm),
                     bpm,
                     np.c_[backing, backing],
@@ -75,6 +76,47 @@ class Timing(unittest.TestCase):
                 )
                 error = (offset - start + bar / 2) % bar - bar / 2
                 self.assertAlmostEqual(error, 0, delta=0.03)
+
+    def bars(self, bpm, lengths):
+        """Bars found for a rock groove with a new chord on every bar of the given 16ths."""
+        step, raw, starts = 15 / bpm, [], [0]
+        for size in lengths:
+            starts.append(starts[-1] + size)
+            for i, code in ((0, "K"), (4, "S"), (8, "K"), (10, "K"), (12, "S")):
+                if i < size:
+                    raw.append((round((0.5 + (starts[-2] + i) * step) * 300), code, 2))
+        t = np.arange(int((0.5 + starts[-1] * step) * 44100)) / 44100
+        chord = np.searchsorted(0.5 + np.array(starts) * step, t, side="right") % 2
+        backing = np.sin(2 * np.pi * np.where(chord, 220.0, 293.66) * t) * 0.1
+        silence = np.zeros((len(t), 2))
+        return downbeat(raw, bpm, np.c_[backing, backing], silence, np.zeros((len(t) // 882 + 1, 61)))
+
+    def test_a_two_beat_bar_is_found_and_a_steady_song_has_none(self):
+        offset, lengths = self.bars(120, [16] * 20 + [8] + [16] * 20)
+        self.assertAlmostEqual(offset, 0.5, delta=0.03)
+        self.assertEqual(lengths, [16] * 20 + [8])
+        self.assertEqual(self.bars(120, [16] * 40)[1], [])
+
+    def test_bars_after_a_short_bar_start_on_time_at_every_level(self):
+        groove = {0: 36, 4: 38, 8: 36, 12: 38, **dict.fromkeys(range(2, 16, 4), 42)}
+        starts = [0, 2, 3, 5, 7]
+        notes = [
+            (start + step / 8, key, 90, 0.95)
+            for start, size in zip(starts, (16, 8, 16, 16, 16))
+            for step, key in groove.items()
+            if step < size
+        ]
+        song = score(sorted(notes), 120, 0, 9, "t", "a", [16, 8])
+        self.assertEqual(song["barStartSec"], starts)
+        self.assertEqual(song["shortBars"], [{"bar": 2, "beats": 2}])
+        played, _ = levels.solo(song)
+        for grade in ("beginner", "middle", "advanced"):
+            events = levels.grade(played, grade)["events"]
+            with self.subTest(grade=grade):
+                self.assertLess(max(e["step"] for e in events if e["bar"] == 2), 8)
+                self.assertIn((3, 0, "K", 3.0), [
+                    (e["bar"], e["step"], e["code"], e["timeSec"]) for e in events
+                ])
 
     def test_confidence_threshold_and_local_maximum(self):
         p = np.zeros((8, 61))
@@ -89,6 +131,16 @@ class Timing(unittest.TestCase):
         self.assertEqual(
             [(e["step"], e["code"], e["velocity"], e["confidence"]) for e in events],
             [(0, "C", 90, 0.9), (0, "H", 60, 0.8), (4, "D", 60, 0.8)],
+        )
+
+    def test_a_snare_heard_with_a_tom_needs_a_clear_lead(self):
+        close = [(0.0, 38, 90, 0.6), (0.0, 48, 80, 0.5)]
+        ahead = [(0.5, 38, 90, 0.9), (0.5, 48, 80, 0.5)]
+        apart = [(1.0, 38, 90, 0.4), (1.125, 48, 80, 0.9)]
+        events = score(close + ahead + apart, 120, 0, 4, "t", "a")["events"]
+        self.assertEqual(
+            [(e["step"], e["code"]) for e in events],
+            [(0, "T"), (4, "S"), (4, "T"), (8, "S"), (9, "T")],
         )
 
     def test_kick_with_a_snare_spectrum_is_dropped_but_a_soft_kick_stays(self):
@@ -197,6 +249,21 @@ class Rides(unittest.TestCase):
             with self.subTest(notes=len(wide)):
                 self.assertEqual(recover([], wide, 120), [])
 
+    def test_dull_hats_become_rides_only_in_a_passage_that_goes_on_between_drums(self):
+        def renamed(count, treble=0.01, drums=()):
+            p, bands = np.zeros((400, 61)), np.full((2400, 20), 0.01)
+            p[:, 42 - 27], p[:, 51 - 27] = 0.8, 0.4
+            bands[:, 7], bands[:, 8] = 0.05, treble
+            hats = [(i / 4, 42, 90, 0.8) for i in range(count)]
+            kicks = [(i / 4, 36, 90, 0.9) for i in drums]
+            return Counter(n[1] for n in rename(sorted(hats + kicks), p, bands, 120))
+
+        self.assertEqual(renamed(8), {51: 8})
+        self.assertEqual(renamed(8, drums=(0, 1, 2, 3, 5, 6, 7)), {51: 8, 36: 7})
+        self.assertEqual(renamed(3), {42: 3})
+        self.assertEqual(renamed(8, treble=0.2), {42: 8})
+        self.assertEqual(renamed(8, drums=range(8)), {42: 8, 36: 8})
+
     def test_every_level_keeps_the_ride_passage_and_the_hat_passage(self):
         """Four bars at 120 BPM. Eighths on the ride for two bars, then on the hi-hat."""
         p = np.zeros((400, 61))
@@ -205,20 +272,51 @@ class Rides(unittest.TestCase):
             p[frame, 42 - 27] = 0.9
             p[frame, 51 - 27] = 0.5 if i < 16 else 0
             p[frame, (38 if i % 4 == 2 else 36) - 27] = 0.9 if i % 2 == 0 else 0
+        for grade, (song, _) in self.arranged(p, []).items():
+            steady = {(e["bar"] <= 2, e["code"], e["note"]) for e in song["events"] if e["code"] in "HOCD"}
+            with self.subTest(grade=grade):
+                self.assertEqual(steady, {(True, "D", 51), (False, "H", 42)})
+                self.assertIn("D", song["levels"][1]["bars"][0][1])
+
+    def test_a_snare_run_through_a_short_bar_stays_playable_and_on_the_midi_grid(self):
+        p = np.zeros((400, 61))
+        for i in range(60):
+            code = 38 if 16 <= i < 26 or i % 8 == 4 else 36 if i % 8 == 0 else 42
+            p[round(i * 6.25), code - 27] = 0.9 if i % 2 == 0 or 16 <= i < 26 else 0
+        for grade, (song, midi) in self.arranged(p, [16, 8]).items():
+            strokes = {}
+            for e in song["events"]:
+                strokes.setdefault(e["limb"], []).append(e["timeSec"])
+            meters, ticks, now = [], set(), 0
+            for m in midi.tracks[0]:
+                now += m.time
+                if m.type == "time_signature":
+                    meters.append((now, m.numerator))
+                elif m.type == "note_on":
+                    ticks.add(now)
+            with self.subTest(grade=grade):
+                for hand in "RL":
+                    self.assertGreater(min(np.diff(strokes[hand]), default=1), 0.13)
+                self.assertEqual(meters, [(0, 4), (16 * 240, 2), (24 * 240, 4)])
+                self.assertEqual(ticks, {round(e["timeSec"] / 0.125 * 240) for e in song["events"]})
+
+    def arranged(self, p, lengths):
+        """Song and MIDI of every level for eight seconds at 120 BPM."""
         with TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "cache/dettato").mkdir(parents=True)
             np.savez(root / "cache/dettato/output.npz", p=p, v=p, wide_p=p, wide_v=p)
             np.save(root / "cache/bands.npy", np.full((8 * 300 + 1, 20), 0.01))
             sf.write(root / "cache/drums.wav", np.zeros((8 * audio.RATE, 2)), audio.RATE)
-            with patch("transcribe.detection.locate", return_value=(120, 0)):
+            with patch("transcribe.detection.locate", return_value=(120, 0, lengths)):
                 arrange(root, root / "cache", root / "work", root / "out", "t", "a")
-            for grade in ("beginner", "middle", "advanced"):
-                song = json.loads((root / "out" / grade / "song.json").read_text("utf8"))
-                steady = {(e["bar"] <= 2, e["code"], e["note"]) for e in song["events"] if e["code"] in "HOCD"}
-                with self.subTest(grade=grade):
-                    self.assertEqual(steady, {(True, "D", 51), (False, "H", 42)})
-                    self.assertIn("D", song["levels"][1]["bars"][0][1])
+            return {
+                grade: (
+                    json.loads((root / "out" / grade / "song.json").read_text("utf8")),
+                    mido.MidiFile(root / "out" / grade / "play.mid"),
+                )
+                for grade in ("beginner", "middle", "advanced")
+            }
 
 
 class LocalIO(unittest.TestCase):

@@ -169,8 +169,46 @@ def harmonic_change(backing, times, span):
     return total
 
 
+# Evidence that a short bar must add over the rest of the song. A clear bar start is worth 2 to 4.
+SHORT_BAR_COST = 12
+
+
+def bar_lengths(raw, bpm, fine, change, crashes):
+    """First 16th and the 16ths of every bar, for 4/4 with a few bars of one to three beats."""
+    n = len(change)
+    hits = np.zeros((2, n + 16))
+    for k, code, v in raw:
+        i = round((k / 300 - fine) * bpm / 15)
+        if code in "KS" and 0 <= i < n:
+            hits["KS".index(code), i] = max(hits["KS".index(code), i], min(4, v))
+    hits /= np.maximum(hits.sum(1) / np.maximum(1, np.count_nonzero(hits, axis=1)), 1e-9)[:, None]
+    kick, snare = (np.lib.stride_tricks.sliding_window_view(h, n) for h in hits)
+    start = (change - change.mean()) / (change.std() + 1e-9) / 2 + crashes
+    worth = {4: start + 0.675 * kick[0] - 0.5 * snare[0]}
+    worth[8] = worth[4] + 0.5 * snare[4] - 0.25 * kick[4]
+    worth[12] = worth[8] + 0.5 * kick[8] - 0.5 * snare[8]
+    worth[16] = worth[12] + 0.5 * snare[12] - 0.25 * kick[12]
+    best, length = np.zeros(n + 1), np.zeros(n, int)
+    for i in reversed(range(n)):
+        total = {
+            size: worth[size][i] + best[min(n, i + size)] - SHORT_BAR_COST * (size < 16)
+            for size in (16, 12, 8, 4)
+        }
+        length[i] = max(total, key=total.get)
+        best[i] = total[length[i]]
+    first = i = int(best[:16].argmax())
+    lengths = []
+    while i < n:
+        lengths.append(int(length[i]))
+        i += lengths[-1]
+    return first, lengths
+
+
 def downbeat(raw, bpm, mix, stem, probabilities):
-    """Choose the bar start among 16 grid phases from the groove, harmony and crashes."""
+    """Find the first bar start, and the 16ths of the bars up to the last short one.
+
+    A steady song picks among 16 grid phases from the groove, harmony and crashes.
+    """
     step = 15 / bpm
     fine = (np.angle(grid_phase(raw, bpm)) / (2 * np.pi) * step) % step
     fit = backbeat(raw, bpm, 4)
@@ -180,23 +218,29 @@ def downbeat(raw, bpm, mix, stem, probabilities):
     crash = probabilities[:, [k - 27 for k in (49, 55, 57)]].max(1)
     near = np.round(grid * 50).astype(int)[:, None] + np.arange(-2, 4)
     crashes = crash[np.clip(near, 0, len(crash) - 1)].max(1)
+    first, lengths = bar_lengths(raw, bpm, fine, change, crashes)
+    while lengths and lengths[-1] == 16:
+        lengths.pop()
+    if lengths:
+        return float(fine + first * step), lengths
     scores = [
         fit[round((fine + q * step) * 300) % len(fit)]
         + change[q::16].mean()
         + crashes[q::16].mean()
         for q in range(16)
     ]
-    return float(fine + np.argmax(scores) * step)
+    return float(fine + np.argmax(scores) * step), []
 
 
 def locate(source, stem, notes, probabilities):
-    """Return the BPM and the second at which the first bar starts."""
+    """Return the BPM, the second at which the first bar starts and any short bars."""
     raw = [(round(t * 300), CODES[key], v / 32) for t, key, v, p in notes if p >= 0.5]
     mix = read_mix(source)
     bpm = tempo(raw)
     if backbeat(raw, bpm, 3).max() > backbeat(raw, bpm, 4).max():
         reject_triple_meter(mix, bpm)
-    offset = downbeat(raw, bpm, mix, stem, probabilities)
+    offset, lengths = downbeat(raw, bpm, mix, stem, probabilities)
     if offset > notes[0][0] + 7.5 / bpm:
         offset -= 240 / bpm
-    return bpm, offset
+        lengths = lengths and [16, *lengths]
+    return bpm, offset, lengths

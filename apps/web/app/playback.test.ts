@@ -57,7 +57,7 @@ function trace(
   try {
     const stop = startPlayback(ctx as unknown as AudioContext, {
       getBars: () => [["K", "", "", ""]],
-      secondsPerBar: 2,
+      secondsPerBeat: 0.5,
       startBar: 0,
       loop: null,
       metronome: false,
@@ -144,10 +144,49 @@ test("둘째 마디만 반복해도 마지막 32분음표와 첫 타의 간격�
   assert.ok(gains[1] > gains[0]);
 });
 
+test("짧은 마디 다음 마디는 바로 이어서 울리고 위치도 그 마디로 넘어간다", () => {
+  const kick = {
+    ...hit(0, 100),
+    code: "K",
+    articulation: "K",
+    note: 36,
+  } as const;
+  const positions: number[] = [];
+  const { times } = trace(
+    {
+      events: [1, 2, 3].map((bar) => ({ ...kick, bar })),
+      getBars: () => [
+        ["K", "", "", ""],
+        ["K", ""],
+        ["K", "", "", ""],
+      ],
+      onPosition: (position) => positions.push(position),
+    },
+    5.1,
+  );
+  assert.deepEqual(times, [0, 2_000_000, 3_000_000]);
+  assert.ok(positions.some((p) => Math.abs(p - 1.5) < 0.02));
+  assert.ok(positions.every((p, i) => !i || p >= positions[i - 1]));
+  const { times: looped } = trace(
+    {
+      events: [{ ...kick, bar: 2 }],
+      getBars: () => [
+        ["", "", "", ""],
+        ["K", ""],
+        ["", "", "", ""],
+      ],
+      startBar: 1,
+      loop: { start: 1, end: 2 },
+    },
+    2.5,
+  );
+  assert.deepEqual(looped, [0, 1_000_000, 2_000_000]);
+});
+
 test("속도 변경 시 박자와 메트로놈은 함께 늘어나고 메트로놈 세기는 일정하다", () => {
   const options = { events: [hit(0, 40), hit(0.5, 120)], metronome: true };
   const fast = trace(options, 2.1);
-  const slow = trace({ ...options, secondsPerBar: 4 }, 4.1);
+  const slow = trace({ ...options, secondsPerBeat: 1 }, 4.1);
   assert.deepEqual(fast.times, [0, 0, 62_500, 500_000, 1_000_000, 1_500_000]);
   assert.deepEqual(
     slow.times,

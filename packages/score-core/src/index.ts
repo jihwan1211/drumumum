@@ -24,6 +24,7 @@ const input = z.object({
   audioOffsetSec: z.number(),
   durationSec: z.number().positive(),
   barStartSec: z.array(z.number()).min(1),
+  shortBars: score.shape.shortBars,
   levels: z.tuple([view, view]),
   dynamics: z
     .array(dynamic.extend({ bar: hit.shape.bar, start: hit.shape.step }))
@@ -54,12 +55,17 @@ function validateGrid(song: Source, schemaVersion: Score["schemaVersion"]) {
   const slotsPerBeat = 4 * units;
   if (song.levels.some((v) => v.bars.length !== count))
     throw Error("보기별 마디 수 불일치");
+  const beats = new Map(song.shortBars?.map((s) => [s.bar, s.beats]));
+  const barStarts: number[] = [];
+  let sixteenths = 0;
   for (const [i, t] of song.barStartSec.entries()) {
     if (
-      !close(t, song.audioOffsetSec + (i * 240) / song.bpm) ||
+      !close(t, song.audioOffsetSec + (sixteenths * 15) / song.bpm) ||
       t >= song.durationSec
     )
       throw Error(`${i + 1}마디 시작 시간 불일치`);
+    barStarts.push(sixteenths);
+    sixteenths += (beats.get(i + 1) ?? 4) * 4;
   }
   const occupied = new Set<string>();
   const grid = Array.from(
@@ -82,7 +88,8 @@ function validateGrid(song: Source, schemaVersion: Score["schemaVersion"]) {
     const slot = grid[pos * units];
     const where = `${bar}마디 ${step}칸`;
     if (!slot) throw Error(`${where} 마디 범위 초과`);
-    const expected = song.audioOffsetSec + (pos * 15) / song.bpm;
+    const expected =
+      song.audioOffsetSec + ((barStarts[bar - 1] + step) * 15) / song.bpm;
     if (
       !close(timeSec, expected) ||
       !close(gridSec, expected) ||
@@ -177,12 +184,13 @@ function convert(
       !close(source.durationSec, first.durationSec) ||
       !close(source.audioOffsetSec, first.audioOffsetSec) ||
       source.barStartSec.length !== first.barStartSec.length ||
-      source.barStartSec.some((t, i) => !close(t, first.barStartSec[i]))
+      source.barStartSec.some((t, i) => !close(t, first.barStartSec[i])) ||
+      JSON.stringify(source.shortBars) !== JSON.stringify(first.shortBars)
     )
       throw Error("난이도별 시간축 불일치");
     byGrade.set(source.difficulty, source);
   }
-  const { title, artist, bpm, timeSignature, parts } = first;
+  const { title, artist, bpm, timeSignature, parts, shortBars } = first;
   return score.parse({
     schemaVersion,
     songId,
@@ -192,6 +200,7 @@ function convert(
     bpm,
     timeSignature,
     parts,
+    ...(shortBars && { shortBars }),
     barCount: first.barStartSec.length,
     arrangements: difficulty.options.map((grade) => {
       const source = byGrade.get(grade);

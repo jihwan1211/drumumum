@@ -104,13 +104,18 @@ def arrange(source, cache, work, out, title, artist):
     ):
         raise ValueError("Analysis time bases do not match")
     notes = fusion.screen(fusion.decode(p, v), bands)
-    bpm, offset = detection.locate(source, stem, notes, p)
-    meta = (bpm, offset, len(stem) / rate, title, artist)
+    bpm, offset, lengths = detection.locate(source, stem, notes, p)
+    meta = (bpm, offset, len(stem) / rate, title, artist, lengths)
     wide = fusion.screen(fusion.decode(wide_p, wide_v), bands)
-    confirmed = fusion.recover(fusion.confirm(notes, detection.detect(bands)), wide, bpm)
+    confirmed = fusion.confirm(notes, detection.detect(bands))
+    confirmed = fusion.recover(fusion.rename(confirmed, wide_p, bands, bpm), wide, bpm)
     predicted = fusion.score([n for n in notes if n[3] >= 0.5], *meta)
     combined = fusion.score(fusion.widen(confirmed), *meta)
-    print(f"{bpm:g} BPM - {len(combined['barStartSec'])} bars - 4/4", flush=True)
+    short = [f"{s['beats']}/4 at bar {s['bar']}" for s in combined.get("shortBars", [])]
+    print(
+        f"{bpm:g} BPM - {len(combined['barStartSec'])} bars - {', '.join(['4/4', *short])}",
+        flush=True,
+    )
     solo, edits = levels.solo(combined)
     write(work / "pretrained/song.json", predicted)
     write(work / "fusion/conservative-song.json", combined)

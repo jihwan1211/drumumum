@@ -3,6 +3,8 @@
 import numpy as np
 from scipy.signal import find_peaks
 
+from bar_grid import BarGrid
+
 CODES = {
     36: "K",
     **dict.fromkeys((37, 38, 39, 40), "S"),
@@ -96,6 +98,44 @@ def confirm(notes, heard):
             yield note
 
 
+def rename(notes, wide_probabilities, bands, bpm):
+    """Call the hi-hats of a ride passage rides.
+
+    The model finds most ride strokes but names them hi-hats. A ride is duller than a
+    hi-hat, and the model hears it better with the other instruments mixed in. Snares and
+    toms make a hi-hat sound dull too, so a passage needs several such strokes in a bar and
+    one that sounds between the other drums.
+    """
+
+    def loudest(p, codes):
+        return max(p[key - 27] for key, code in CODES.items() if code in codes)
+
+    def looks_like_ride(note):
+        frame, k = round(note[0] * 50), round(note[0] * 300)
+        p = wide_probabilities[max(0, frame - 2) : frame + 3].max(0) + 1e-4
+        sound = np.sqrt(np.mean(bands[max(0, k - 1) : k + 15] ** 2, axis=0)) + 1e-7
+        dullness = np.hypot(sound[7], sound[17]) / np.linalg.norm(sound[[8, 9, 18, 19]])
+        likeness = loudest(p, "D") / loudest(p, "HO") * dullness**3
+        return CODES[note[1]] == "D" or likeness > 0.3
+
+    notes = list(notes)
+    bar = 240 / bpm
+    played = [n for n in notes if CODES[n[1]] in "HOD"]
+    drums = np.array([n[0] for n in notes if FAMILY[CODES[n[1]]] in "KST"])
+    times = np.array([n[0] for n in played])
+    rides = np.array([looks_like_ride(n) for n in played], dtype=bool)
+    alone = np.array([not np.any(abs(drums - t) <= 0.05) for t in times], dtype=bool)
+    renamed = set()
+    for note, ride in zip(played, rides):
+        t = note[0]
+        for start, end in ((t - bar - 0.01, t + 0.01), (t - 0.01, t + bar + 0.01)):
+            near = (times > start) & (times < end)
+            steady = rides[near].sum() >= 4 and rides[near].mean() > 0.5
+            if ride and steady and np.any(rides & alone & near):
+                renamed.add(note)
+    return [(n[0], 51, *n[2:]) if n in renamed else n for n in notes]
+
+
 def recover(notes, wide, bpm):
     """Add the rides that the separator left in the stem of other instruments.
 
@@ -127,16 +167,20 @@ def recover(notes, wide, bpm):
     return sorted(notes + found)
 
 
-def score(notes, bpm, offset, duration, title, artist):
-    """Place notes on the 16th grid, keeping the likeliest one per family and slot."""
-    step = 15 / bpm
-    bars = int(np.ceil((duration - offset) / (16 * step)))
+def score(notes, bpm, offset, duration, title, artist, lengths=()):
+    """Place notes on the 16th grid, keeping the likeliest one per family and slot.
+
+    `lengths` holds the 16ths of the first bars. The rest are whole 4/4 bars.
+    """
+    rest = (duration - offset) / (15 / bpm) - sum(lengths)
+    grid = BarGrid(bpm, offset, [*lengths, *[16] * int(np.ceil(rest / 16))])
+    bars = len(grid.lengths)
     slots = {}
     for note in notes:
         t, key, _, p = note
-        i = round((t - offset) / step)
+        i = round(grid.slot(t))
         at = i, FAMILY[CODES[key]]
-        if 0 <= i < 16 * bars and offset + i * step <= duration:
+        if 0 <= i < 16 * bars and grid.holds(i) and grid.seconds(i) <= duration:
             slots[at] = max(note, slots.get(at, note), key=lambda n: n[3])
     # The model often hears one ride stroke as a hi-hat too, and rates the hi-hat higher.
     for i, family in list(slots):
@@ -144,8 +188,13 @@ def score(notes, bpm, offset, duration, title, artist):
             t, key, v, p = slots[i, "C"]
             hat = slots.pop((i, "H"))
             slots[i, "C"] = t, key, max(v, hat[2]), max(p, hat[3])
+    # The model often hears one tom stroke as a snare too, and rates the snare about as high.
+    for i, family in list(slots):
+        if family == "T" and (i, "S") in slots and slots[i, "S"][3] < slots[i, "T"][3] + 0.2:
+            del slots[i, "S"]
     if not slots:
         raise ValueError("No drum events on the estimated grid")
+    short = [{"bar": i + 1, "beats": int(n) // 4} for i, n in enumerate(grid.lengths) if n < 16]
     return {
         "title": title,
         "artist": artist,
@@ -155,7 +204,8 @@ def score(notes, bpm, offset, duration, title, artist):
         "timeSignature": [4, 4],
         "audioOffsetSec": round(offset, 6),
         "durationSec": duration,
-        "barStartSec": [round(offset + i * 16 * step, 6) for i in range(bars)],
+        "barStartSec": [grid.written(16 * i) for i in range(bars)],
+        **({"shortBars": short} if short else {}),
         "instruments": INSTRUMENTS,
         "events": [
             {
@@ -167,7 +217,7 @@ def score(notes, bpm, offset, duration, title, artist):
                 "velocity": velocity,
                 "confidence": round(p, 5),
                 "timeSec": t,
-                "gridSec": round(offset + i * step, 5),
+                "gridSec": round(float(grid.seconds(i)), 5),
             }
             for (i, _), (t, key, velocity, p) in sorted(slots.items())
         ],

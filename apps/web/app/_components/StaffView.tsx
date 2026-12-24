@@ -2,19 +2,20 @@ import type { Hit } from "@drumrumrum/contracts";
 import { BARS_PER_ROW, BEATS_PER_BAR, STAFF_LINE_YS } from "../constants";
 import type { Bars, Hand, LoopSelection } from "../types";
 import BeatView from "./BeatView";
+import MeterView from "./MeterView";
 
 const STEPS_PER_BEAT = 4;
-const STEPS_PER_BAR = STEPS_PER_BEAT * BEATS_PER_BAR;
+const METER_WIDTH = 16;
 
 // Let a beat with eight subdivisions borrow space from its neighbours.
 // Notes, hairpins, the partial loop shade and the playhead use one time map.
-function measureLayout(bar: string[], width: number) {
+function measureLayout(bar: string[], width: number, inset: number) {
   const counts = bar.map((v) => v.split(" ").length);
   const weights = counts.map((n) => (n === 8 ? 2 : 1));
   const unit =
-    (width - (counts.includes(8) ? 22 : 12)) /
+    (width - inset - (counts.includes(8) ? 22 : 12)) /
     weights.reduce((sum, n) => sum + n, 0);
-  let left = 11;
+  let left = 11 + inset;
   const beats = weights.map((weight, i) => {
     const width = unit * weight;
     const start = left + Math.min(6, width / counts[i] / 2);
@@ -43,6 +44,7 @@ export default function StaffView({
   last,
   compact = false,
   offset = 0,
+  previousBeats = BEATS_PER_BAR,
 }: {
   row: number;
   barsPerRow?: number;
@@ -55,6 +57,7 @@ export default function StaffView({
   last: boolean;
   compact?: boolean;
   offset?: number;
+  previousBeats?: number;
 }) {
   const margin = row === 0 && !offset ? 54 : 32;
   const width = compact ? 510 : 960;
@@ -84,24 +87,13 @@ export default function StaffView({
         stroke="currentColor"
         strokeWidth="3"
       />
-      {!row && !offset && (
-        <text
-          x="31"
-          y="62"
-          fontFamily="Georgia"
-          fontSize="23"
-          fontWeight="bold"
-        >
-          4
-          <tspan x="31" dy="18">
-            4
-          </tspan>
-        </text>
-      )}
+      {!row && !offset && <MeterView x={31} beats={bars[0].length} />}
       {bars.map((bar, i) => {
         const n = firstBar + i;
         const events = eventsByBar?.[n];
-        const layout = measureLayout(bar, w);
+        const beatsBefore = i ? bars[i - 1].length : previousBeats;
+        const newMeter = n > 0 && bar.length !== beatsBefore;
+        const layout = measureLayout(bar, w, newMeter ? METER_WIDTH : 0);
         const selecting =
           selection.mode === "selecting" || selection.mode === "active";
         const highlighted =
@@ -113,7 +105,7 @@ export default function StaffView({
           selection.mode === "active" &&
           selection.range.start > n
             ? layout.position(
-                (selection.range.start - n) * STEPS_PER_BAR,
+                (selection.range.start - n) * bar.length * STEPS_PER_BEAT,
                 "left",
               )
             : 0;
@@ -149,6 +141,7 @@ export default function StaffView({
             <text x="0" y="20" textAnchor="middle" fill="#757580" fontSize="11">
               {n + 1}
             </text>
+            {newMeter && <MeterView x={5} beats={bar.length} />}
             {bar.every((beat) => beat === "") ? (
               <rect
                 className="rest whole-rest"
@@ -203,7 +196,7 @@ export default function StaffView({
               <rect
                 className="cursor"
                 x={layout.position(
-                  (playbackPosition - n) * STEPS_PER_BAR,
+                  (playbackPosition - n) * bar.length * STEPS_PER_BEAT,
                   "left",
                 )}
                 y="5"

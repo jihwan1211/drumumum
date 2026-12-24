@@ -4,6 +4,8 @@ import itertools
 from collections import Counter
 from copy import deepcopy
 
+from bar_grid import BarGrid
+
 
 def solo(song):
     """Drop doubtful layers and resolve simultaneous limbs before grading."""
@@ -364,8 +366,8 @@ def sticking(a):
 def score(base, a, level):
     song = deepcopy(base)
     n = len(a)
-    offset = song["audioOffsetSec"]
-    dt = 15 / song["bpm"]
+    grid = BarGrid.of(song)
+    a = [row if grid.holds(i) else {} for i, row in enumerate(a)]
     # Enforce the same constraints after restoring fills or simplifying the groove.
     for i, row in enumerate(a):
         if i >= 2 and all("K" in a[t] for t in range(i - 2, i + 1)):
@@ -381,7 +383,7 @@ def score(base, a, level):
     seq = sticking(a)
     gm = {"K": 36, "R": 37, "S": 38, "F": 41, "H": 42, "O": 46, "T": 48, "C": 49}
     events = []
-    grid = []
+    chords = []
     for i, r in enumerate(a):
         for c, v in r.items():
             limb = "RF" if c == "K" else next(k for k in seq[i] if seq[i][k] == c)
@@ -398,17 +400,17 @@ def score(base, a, level):
                     "note": gm[c],
                     "velocity": v,
                     "limb": limb,
-                    "timeSec": round(offset + i * dt, 6),
-                    "gridSec": round(offset + i * dt, 6),
+                    "timeSec": grid.written(i),
+                    "gridSec": grid.written(i),
                 }
             )
-        grid.append("".join(r).replace("R", "S"))
+        chords.append("".join(r).replace("R", "S"))
 
     def pack(g):
         return " ".join(g if g[1] or g[3] else g[::2] if g[2] else g[:1])
 
     for view, keep in zip(song["levels"], ["KS", "KSHOTFC"]):
-        clean = ["".join(c for c in val if c in keep) for val in grid]
+        clean = ["".join(c for c in val if c in keep) for val in chords]
         view["bars"] = [
             [pack(clean[j : j + 4]) for j in range(i, i + 16, 4)]
             for i in range(0, n, 16)

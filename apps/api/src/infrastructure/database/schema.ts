@@ -1,3 +1,4 @@
+import type { ShortBar } from "@drumrumrum/contracts";
 import { sql } from "drizzle-orm";
 import {
   type AnySQLiteColumn,
@@ -48,6 +49,7 @@ export const revisions = sqliteTable(
     timeSignature: text("time_signature").notNull(),
     barCount: integer("bar_count").notNull(),
     parts: text("parts", { mode: "json" }).$type<string[]>().notNull(),
+    shortBars: text("short_bars", { mode: "json" }).$type<ShortBar[]>(),
     engineVersion: text("engine_version").notNull(),
     createdAt: integer("created_at").notNull(),
   },

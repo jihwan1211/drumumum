@@ -19,7 +19,7 @@ export default function MetronomeView({
   const resume = useAudioPlayback({
     bars: emptyBar,
     running,
-    secondsPerBar: (BEATS_PER_BAR * 60) / bpm,
+    secondsPerBeat: 60 / bpm,
     metronome: true,
     position: running ? Math.max(beat, 0) / BEATS_PER_BAR : 0,
     seekVersion: 0,
