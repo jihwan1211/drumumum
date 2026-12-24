@@ -210,6 +210,7 @@ test("도움말은 악보 읽는 법과 범례만 제공한다", () => {
   assert.equal(container.querySelector("button")?.textContent, "악보 읽는 법");
   assert.equal(container.querySelectorAll("dialog .legend svg").length, 9);
   assert.doesNotMatch(container.textContent ?? "", /채보 기준/);
+  assert.match(container.textContent ?? "", /박자표가 나오면/);
   act(() => root.unmount());
 });
 
