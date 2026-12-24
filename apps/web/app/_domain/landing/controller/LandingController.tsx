@@ -3,28 +3,24 @@ import type { Difficulty } from "@drumrumrum/contracts";
 import { Timer } from "lucide-react";
 import { useRef, useState } from "react";
 import NavigationView from "@/_components/NavigationView";
-import { useCatalog } from "@/_domain/landing/hooks/api/useCatalog";
+import CatalogListController from "@/_domain/landing/controller/CatalogListController";
+import { useCatalogPreview } from "@/_domain/landing/hooks/api/useCatalogPreview";
 import { useBookmarks } from "@/_domain/landing/hooks/useBookmarks";
 import type { Track } from "@/_domain/landing/types";
+import CatalogBoundaryView from "@/_domain/landing/view/CatalogBoundaryView";
+import DifficultyFilterView from "@/_domain/landing/view/DifficultyFilterView";
 import MetronomeView from "@/_domain/landing/view/MetronomeView";
 import SearchView from "@/_domain/landing/view/SearchView";
-import TrackListView from "@/_domain/landing/view/TrackListView";
 export default function LandingController() {
   const [query, setQuery] = useState("");
   const [level, setLevel] = useState<Difficulty | "">("");
   const [player, setPlayer] = useState<Track | null | undefined>();
-  const { page, status, tags, loadMore, resetPage, retry, appending } =
-    useCatalog(query, level, false);
-  const { ids, toggle } = useBookmarks(
-    !level && !query && !page.nextCursor && status === "ready"
-      ? page.items
-      : undefined,
-  );
+  const { tags, completeCatalog } = useCatalogPreview();
+  const { ids, toggle } = useBookmarks(completeCatalog);
   const library = useRef<HTMLElement>(null);
   const show = (value = "") => {
     setQuery(value.trim());
     setLevel("");
-    resetPage();
     library.current?.scrollIntoView({ behavior: "smooth" });
   };
   return (
@@ -49,22 +45,16 @@ export default function LandingController() {
                 </button>
               )}
             </div>
-            <TrackListView
-              songs={page.items}
-              status={status}
-              appending={appending}
-              level={level}
-              bookmarkIds={ids}
-              emptyMessage="조건에 맞는 곡이 없어요. 다른 검색어나 난이도를 골라 보세요."
-              onSelectLevel={(next) => {
-                resetPage();
-                setLevel(next);
-              }}
-              onToggleBookmark={toggle}
-              onOpenMetronome={setPlayer}
-              onRetry={retry}
-              onLoadMore={page.nextCursor ? loadMore : undefined}
-            />
+            <DifficultyFilterView level={level} onSelectLevel={setLevel} />
+            <CatalogBoundaryView key={`${level}:${query}`}>
+              <CatalogListController
+                query={query}
+                level={level}
+                bookmarkIds={ids}
+                onToggleBookmark={toggle}
+                onOpenMetronome={setPlayer}
+              />
+            </CatalogBoundaryView>
           </section>
         </main>
         <footer className="wrap">

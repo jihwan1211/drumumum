@@ -5,7 +5,9 @@ import {
   type SongDetail,
   id as songId,
 } from "@drumrumrum/contracts/api";
-import { useEffect, useState } from "react";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { use } from "react";
+import { browser } from "react-dom";
 import { toBars } from "@/_domain/scoreViewer/utils/toBars";
 import { CatalogError, readCatalog } from "@/_utils/catalogApi";
 import type { Bars } from "@/types";
@@ -13,7 +15,7 @@ import type { Bars } from "@/types";
 type Loaded = { song: SongDetail; level: number; bars: Bars; events: Hit[] };
 export async function loadScore(
   id: string,
-  requested: string | null,
+  requested: string,
   signal: AbortSignal,
 ): Promise<Loaded> {
   if (!songId.safeParse(id).success) throw new CatalogError(404);
@@ -21,7 +23,7 @@ export async function loadScore(
   for (let attempt = 0; attempt < 2; attempt++) {
     const song = await readCatalog(path, detail, signal);
     if (song.songId !== id) throw new CatalogError(404);
-    const selected = difficulty.safeParse(requested ?? "middle");
+    const selected = difficulty.safeParse(requested);
     if (!selected.success || !song.difficulties.includes(selected.data))
       throw Error("지원하지 않는 난이도예요.");
     const grade = selected.data;
@@ -50,32 +52,11 @@ export async function loadScore(
   }
   throw new CatalogError(409);
 }
-export function usePublishedScore(id: string | null, grade: string | null) {
-  const [loaded, setLoaded] = useState<Loaded>();
-  const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: A retry must repeat the same request.
-  useEffect(() => {
-    if (id === null) return;
-    const abort = new AbortController();
-    setError("");
-    loadScore(id, grade, abort.signal)
-      .then((value) => {
-        if (!abort.signal.aborted) setLoaded(value);
-      })
-      .catch((err) => {
-        if (!abort.signal.aborted)
-          setError(
-            err instanceof CatalogError
-              ? err.message
-              : "악보를 불러오지 못했어요.",
-          );
-      });
-    return () => abort.abort();
-  }, [id, grade, attempt]);
-  return {
-    loaded: loaded?.song.songId === id ? loaded : undefined,
-    error,
-    retry: () => setAttempt((n) => n + 1),
-  };
+export function usePublishedScore(id: string, requested: string | null) {
+  use(browser("The songs API is only reachable from the browser."));
+  const grade = requested ?? "middle";
+  return useSuspenseQuery({
+    queryKey: ["score", id, grade],
+    queryFn: ({ signal }) => loadScore(id, grade, signal),
+  }).data;
 }

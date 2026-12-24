@@ -5,7 +5,7 @@
     "dev": "next dev --hostname 127.0.0.1 --port 3147",
     "prebuild": "pnpm test",
     "build": "next build",
-    "test": "tsx --test song.test.ts app/viewer.test.ts app/playback.test.ts app/_components/notation.test.ts app/_components/tempo.test.ts app/_domain/fills/fills.test.ts",
+    "test": "tsx --test song.test.ts app/viewer.test.ts app/playback.test.ts app/_components/notation.test.ts app/_components/tempo.test.ts app/_domain/fills/fills.test.ts app/_domain/landing/catalogList.test.ts",
     "typecheck": "tsc --noEmit",
     "test:browser": "tsx check.mts",
     "test:v3": "tsx check-v3.mts",
@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@drumrumrum/contracts": "workspace:*",
+    "@tanstack/react-query": "^5.108.9",
     "lucide-react": "^1.93.0",
     "next": "^16.5.2",
     "pretendard": "^1.3.9",

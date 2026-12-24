@@ -1,4 +1,5 @@
 import "pretendard/dist/web/variable/pretendardvariable.css";
+import QueryProvider from "@/_components/QueryProvider";
 import "@/style.css";
 export const metadata = {
   title: "악보 뷰어 | Drumly",
@@ -7,7 +8,9 @@ export const metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ko">
-      <body>{children}</body>
+      <body>
+        <QueryProvider>{children}</QueryProvider>
+      </body>
     </html>
   );
 }

@@ -14,10 +14,7 @@ function read(key: string): string[] {
 export function useBookmarks(
   completeCatalog?: { title: string; songId: string }[],
 ) {
-  const [ids, setIds] = useState<string[]>([]);
-  useEffect(() => {
-    setIds(read(KEY));
-  }, []);
+  const [ids, setIds] = useState(() => read(KEY));
   useEffect(() => {
     if (!completeCatalog) return;
     try {
