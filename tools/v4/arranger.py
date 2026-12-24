@@ -526,7 +526,14 @@ class Song:
                 )
         # Mark only exceptional accents and very soft unaccompanied snare strokes.
         events = []
-        gm = base["instruments"]
+        gm = base["instruments"] | {"D": 51}
+        cymbals = dict(base.get("cymbals", []))
+
+        def written(i, k):
+            """Write a hi-hat as a ride when the nearest stroke in the song is one."""
+            near = min(cymbals, key=lambda j: abs(i - j)) if k == "H" and cymbals else None
+            return "D" if cymbals.get(near) == "D" else k
+
         for i in sorted(notes):
             r = notes[i]
             for k, v in sorted(r.items()):
@@ -558,9 +565,9 @@ class Song:
                 row = {
                     "bar": bar,
                     "step": step,
-                    "code": "S" if k == "R" else k,
-                    "articulation": k,
-                    "note": gm[k],
+                    "code": "S" if k == "R" else written(i, k),
+                    "articulation": written(i, k),
+                    "note": gm[written(i, k)],
                     "velocity": v,
                     "limb": "RF" if k == "K" else assign[i, k],
                     "timeSec": t,
@@ -577,22 +584,23 @@ class Song:
                 events.append(row)
         s = {
             **base,
+            "instruments": gm,
             "model": "V4 local experiment • phrase dynamics",
             "events": events,
             "dynamics": dyn,
             "grid": "16th step, half steps for 32nds",
         }
         s["levels"] = []
-        for name, allowed in [("킥 · 스네어", "KS"), ("전체 타격", "KSHOTFC")]:
+        for name, allowed in [("킥 · 스네어", "KS"), ("전체 타격", "KSHOTFCD")]:
             bars = []
             for b in range(0, self.n, 16):
                 beats = []
                 for j in range(b, b + 16, 4):
                     hits = [
                         "".join(
-                            "S" if k == "R" else k
+                            c
                             for k in notes.get(j + n / 2, {})
-                            if ("S" if k == "R" else k) in allowed
+                            if (c := "S" if k == "R" else written(j + n / 2, k)) in allowed
                         )
                         for n in range(8)
                     ]

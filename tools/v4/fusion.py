@@ -11,9 +11,10 @@ CODES = {
     # The model often hears a bright or loose hi-hat as a tambourine or cabasa.
     **dict.fromkeys((42, 44, 54, 69), "H"),
     46: "O",
-    **dict.fromkeys((49, 51, 52, 53, 55, 57, 59), "C"),
+    **dict.fromkeys((51, 53, 59), "D"),
+    **dict.fromkeys((49, 52, 55, 57), "C"),
 }
-FAMILY = {"K": "K", "S": "S", "H": "H", "O": "H", "T": "T", "F": "T", "C": "C"}
+FAMILY = {"K": "K", "S": "S", "H": "H", "O": "H", "T": "T", "F": "T", "C": "C", "D": "C"}
 # Columns of bands.npy that carry each family.
 BANDS = {
     "K": slice(0, 2),
@@ -30,7 +31,7 @@ LIMITS = {
     "T": (0.2, 0.2),
     "C": (0.3, 0.3),
 }
-INSTRUMENTS = {"C": 49, "O": 46, "H": 42, "T": 48, "S": 38, "F": 41, "K": 36}
+INSTRUMENTS = {"C": 49, "D": 51, "O": 46, "H": 42, "T": 48, "S": 38, "F": 41, "K": 36}
 
 
 def decode(probabilities, velocities):
@@ -106,6 +107,12 @@ def score(notes, bpm, offset, duration, title, artist):
         at = i, FAMILY[CODES[key]]
         if 0 <= i < 16 * bars and offset + i * step <= duration:
             slots[at] = max(note, slots.get(at, note), key=lambda n: n[3])
+    # The model often hears one ride stroke as a hi-hat too, and rates the hi-hat higher.
+    for i, family in list(slots):
+        if family == "H" and (i, "C") in slots and CODES[slots[i, "C"][1]] == "D":
+            t, key, v, p = slots[i, "C"]
+            hat = slots.pop((i, "H"))
+            slots[i, "C"] = t, key, max(v, hat[2]), max(p, hat[3])
     if not slots:
         raise ValueError("No drum events on the estimated grid")
     return {

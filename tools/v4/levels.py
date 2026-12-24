@@ -12,7 +12,8 @@ def solo(song):
     sure = [set() for _ in range(n)]
     for e in song["events"]:
         i = (e["bar"] - 1) * 16 + e["step"]
-        c = "R" if e["sourceNote"] == 37 else e["code"]
+        # A ride follows the rules of the hi-hat until the arranger exports it.
+        c = "R" if e["sourceNote"] == 37 else "H" if e["code"] == "D" else e["code"]
         a[i][c] = e["velocity"]
         if e["confidence"] >= 0.5:
             sure[i].add(c)
@@ -64,7 +65,10 @@ def solo(song):
                     key=lambda p: priority(*p),
                 )
                 drop(j, c, "교대 타격 여유")
-    return score(song, a, None), changes
+    cymbals = {
+        (e["bar"] - 1) * 16 + e["step"]: e["code"] for e in song["events"] if e["code"] in "HOD"
+    }
+    return {**score(song, a, None), "cymbals": sorted(cymbals.items())}, changes
 
 
 def grade(song, level):

@@ -5,7 +5,7 @@ import unittest
 from benchmark import DETAIL, FAMILIES, compare, matches, scores
 
 TRUTH = [("1.0", "KD"), ("1.0", "CHH"), ("1.5", "SD"), ("1.75", "SDG"), ("2.0", "LFT"), ("2.5", "RDC"), ("3.0", "OHH")]
-ANSWER = [(1.0, "K"), (1.0, "H"), (1.5, "S"), (1.75, "S"), (2.0, "F"), (2.5, "C"), (3.0, "O")]
+ANSWER = [(1.0, "K"), (1.0, "H"), (1.5, "S"), (1.75, "S"), (2.0, "F"), (2.5, "D"), (3.0, "O")]
 
 
 def f1(answer):

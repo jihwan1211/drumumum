@@ -19,10 +19,10 @@ FAMILIES = {
     "snare": ("SR", "SD SDG SDB SDD SDF SDNS SST"),
     "hat": ("HO", "CHH OHH PHH"),
     "tom": ("TF", "HIT HFT MHT LFT"),
-    "cymbal": ("C", "CRC CHC SPC RDC RDB"),
+    "cymbal": ("CD", "CRC CHC SPC RDC RDB"),
 }
-# Reported next to the families but left out of the mean, which counts all hi-hats once.
-DETAIL = {"open hat": ("O", "OHH")}
+# Reported next to the families but left out of the mean, which counts each hit once.
+DETAIL = {"open hat": ("O", "OHH"), "ride": ("D", "RDC RDB")}
 # The score format holds steady straight 4/4 only. These swing, use triplets or drift.
 OUT_OF_SCOPE = "BebopJazz CoolJazz FreeJazz FusionJazz ModalJazz Reggae Rockabilly SwingJazz"
 HOLDOUT = "Beatles Britpop FunkJazz Gospel Hendrix Shadows"

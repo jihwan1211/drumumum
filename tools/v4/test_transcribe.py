@@ -1,5 +1,6 @@
 """Regression checks without audio, pretrained models or a running service."""
 
+import json
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -8,6 +9,7 @@ from unittest.mock import patch
 
 import audio_analysis as audio
 import numpy as np
+import soundfile as sf
 from arranger import contours, tie_break_hands
 from detection import downbeat, tempo
 
@@ -16,6 +18,7 @@ from fusion import confirm, decode, score, screen, widen
 from transcribe import (
     CACHE_FILES,
     REPO,
+    arrange,
     external,
     move,
     parser,
@@ -79,6 +82,14 @@ class Timing(unittest.TestCase):
         p[4, 11] = 0.49
         notes = decode(p, np.ones_like(p))
         self.assertEqual([n for n in notes if n[1] == 36], [(0.06, 36, 127, 0.81)])
+
+    def test_one_stroke_heard_as_hat_and_ride_is_one_ride(self):
+        notes = [(0.0, 42, 60, 0.8), (0.0, 49, 90, 0.9), (0.5, 42, 60, 0.8), (0.52, 51, 50, 0.4)]
+        events = score(notes, 120, 0, 4, "t", "a")["events"]
+        self.assertEqual(
+            [(e["step"], e["code"], e["velocity"], e["confidence"]) for e in events],
+            [(0, "C", 90, 0.9), (0, "H", 60, 0.8), (4, "D", 60, 0.8)],
+        )
 
     def test_kick_with_a_snare_spectrum_is_dropped_but_a_soft_kick_stays(self):
         bands = np.full((1200, 20), 0.01)
@@ -166,6 +177,31 @@ class Levels(unittest.TestCase):
         grades = self.grades(sixteenths)
         self.assertLess(grades["beginner"].total(), grades["advanced"].total())
         self.assertLessEqual(grades["middle"].total(), grades["advanced"].total())
+
+
+class Rides(unittest.TestCase):
+    def test_every_level_keeps_the_ride_passage_and_the_hat_passage(self):
+        """Four bars at 120 BPM. Eighths on the ride for two bars, then on the hi-hat."""
+        p = np.zeros((400, 61))
+        for i in range(32):
+            frame = round(i * 12.5)
+            p[frame, 42 - 27] = 0.9
+            p[frame, 51 - 27] = 0.5 if i < 16 else 0
+            p[frame, (38 if i % 4 == 2 else 36) - 27] = 0.9 if i % 2 == 0 else 0
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "cache/dettato").mkdir(parents=True)
+            np.savez(root / "cache/dettato/output.npz", p=p, v=p)
+            np.save(root / "cache/bands.npy", np.full((8 * 300 + 1, 20), 0.01))
+            sf.write(root / "cache/drums.wav", np.zeros((8 * audio.RATE, 2)), audio.RATE)
+            with patch("transcribe.detection.locate", return_value=(120, 0)):
+                arrange(root, root / "cache", root / "work", root / "out", "t", "a")
+            for grade in ("beginner", "middle", "advanced"):
+                song = json.loads((root / "out" / grade / "song.json").read_text("utf8"))
+                steady = {(e["bar"] <= 2, e["code"], e["note"]) for e in song["events"] if e["code"] in "HOCD"}
+                with self.subTest(grade=grade):
+                    self.assertEqual(steady, {(True, "D", 51), (False, "H", 42)})
+                    self.assertIn("D", song["levels"][1]["bars"][0][1])
 
 
 class LocalIO(unittest.TestCase):
