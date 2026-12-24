@@ -40,7 +40,7 @@ export async function loadScore(
       return {
         song,
         level: song.difficulties.indexOf(grade),
-        bars: toBars(song.barCount, data.events),
+        bars: toBars(song.barCount, data.events, song.shortBars),
         events: data.events,
       };
     } catch (error) {

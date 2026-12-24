@@ -1,6 +1,5 @@
 import type { Hit } from "@drumrumrum/contracts";
 import { useCallback, useState } from "react";
-import { BEATS_PER_BAR } from "../constants";
 import type { Bars } from "../types";
 import { useAudioPlayback } from "./useAudioPlayback";
 import { useBarLoop } from "./useBarLoop";
@@ -20,7 +19,7 @@ export function usePlayback(
   const [metronome, setMetronome] = useState(false);
   const [playbackPosition, setPlaybackPosition] = useState(-1);
   const [seekVersion, restart] = useState(0);
-  const secondsPerBar = (BEATS_PER_BAR * 60) / bpm;
+  const secondsPerBeat = 60 / bpm;
   const moveTo = useCallback((position: number) => {
     setPlaybackPosition(position);
     restart((value) => value + 1);
@@ -35,7 +34,7 @@ export function usePlayback(
     bars,
     events,
     running,
-    secondsPerBar,
+    secondsPerBeat,
     metronome,
     seekVersion,
     position: playbackPosition,
@@ -57,7 +56,7 @@ export function usePlayback(
     bpm,
     selection: barLoop.selection,
     metronome,
-    secondsPerBar,
+    secondsPerBeat,
     seek: barLoop.seek,
     selectBar: barLoop.selectBar,
     togglePlayback,

@@ -7,7 +7,7 @@ interface Options {
   bars: Bars;
   events?: readonly Hit[];
   running: boolean;
-  secondsPerBar: number;
+  secondsPerBeat: number;
   metronome: boolean;
   position: number;
   seekVersion: number;
@@ -22,7 +22,7 @@ export function useAudioPlayback(options: Options) {
     bars,
     events,
     running,
-    secondsPerBar,
+    secondsPerBeat,
     metronome,
     selection,
     seekVersion,
@@ -53,7 +53,7 @@ export function useAudioPlayback(options: Options) {
     return startPlayback(audio.current, {
       getBars,
       events,
-      secondsPerBar,
+      secondsPerBeat,
       metronome,
       startBar: startPosition(),
       loop: repeatAll ? { start: 0, end: total } : range,
@@ -65,7 +65,7 @@ export function useAudioPlayback(options: Options) {
     running,
     events,
     total,
-    secondsPerBar,
+    secondsPerBeat,
     metronome,
     range,
     repeatAll,

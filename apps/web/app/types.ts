@@ -1,4 +1,5 @@
 import type { positions } from "./constants";
+/** One string per beat. A short bar holds fewer than four beats. */
 export type Bars = string[][];
 export type Hand = "R" | "L" | null;
 export type DrumCode = keyof typeof positions;

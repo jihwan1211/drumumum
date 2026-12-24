@@ -1,3 +1,4 @@
+import { barStarts, toBeats } from "../_utils/rhythm";
 import { BARS_PER_ROW } from "../constants";
 import type { Bars } from "../types";
 import { type PlaybackOptions, usePlayback } from "./usePlayback";
@@ -12,7 +13,9 @@ export function useScorePlayback(
   }: PlaybackOptions & { barsPerRow?: number } = {},
 ) {
   const playback = usePlayback(bars, originalBpm, options);
-  const { selection, playbackPosition } = playback;
+  const { selection, playbackPosition, secondsPerBeat } = playback;
+  const starts = barStarts(bars);
+  const position = Math.max(0, playbackPosition);
   usePlaybackAutoScroll(
     selection.mode === "selecting" ? -1 : playbackPosition,
     selection.mode === "active",
@@ -29,11 +32,12 @@ export function useScorePlayback(
       onSelectBar: playback.selectBar,
     },
     controlsProps: {
-      position: Math.max(0, playbackPosition),
+      position,
       total: bars.length,
+      elapsedSeconds: toBeats(starts, position) * secondsPerBeat,
+      totalSeconds: toBeats(starts, bars.length) * secondsPerBeat,
       originalBpm,
       selection,
-      secondsPerBar: playback.secondsPerBar,
       running: playback.running,
       bpm: playback.bpm,
       metronome: playback.metronome,

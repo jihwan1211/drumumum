@@ -36,7 +36,8 @@ const repeatModes = {
 interface Props {
   position: number;
   total: number;
-  secondsPerBar: number;
+  elapsedSeconds: number;
+  totalSeconds: number;
   running: boolean;
   bpm: number;
   originalBpm: number;
@@ -52,7 +53,8 @@ interface Props {
 export default function PlaybackControlsView({
   position,
   total,
-  secondsPerBar,
+  elapsedSeconds,
+  totalSeconds,
   running,
   bpm,
   originalBpm,
@@ -86,7 +88,7 @@ export default function PlaybackControlsView({
       >
         {running ? <Pause fill="white" /> : <Play fill="white" />}
       </button>
-      <span className="elapsed">{formatTime(position * secondsPerBar)}</span>
+      <span className="elapsed">{formatTime(elapsedSeconds)}</span>
       <input
         aria-label="재생 위치"
         type="range"
@@ -97,7 +99,7 @@ export default function PlaybackControlsView({
         onChange={(e) => onSeek(+e.target.value)}
         style={{ ["--progress" as string]: (position / total) * 100 + "%" }}
       />
-      <span className="total">{formatTime(total * secondsPerBar)}</span>
+      <span className="total">{formatTime(totalSeconds)}</span>
       <TempoView
         bpm={bpm}
         originalBpm={originalBpm}
