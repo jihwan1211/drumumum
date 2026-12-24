@@ -182,6 +182,10 @@ def score(notes, bpm, offset, duration, title, artist):
             t, key, v, p = slots[i, "C"]
             hat = slots.pop((i, "H"))
             slots[i, "C"] = t, key, max(v, hat[2]), max(p, hat[3])
+    # The model often hears one tom stroke as a snare too, and rates the snare about as high.
+    for i, family in list(slots):
+        if family == "T" and (i, "S") in slots and slots[i, "S"][3] < slots[i, "T"][3] + 0.2:
+            del slots[i, "S"]
     if not slots:
         raise ValueError("No drum events on the estimated grid")
     return {

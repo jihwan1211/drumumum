@@ -91,6 +91,16 @@ class Timing(unittest.TestCase):
             [(0, "C", 90, 0.9), (0, "H", 60, 0.8), (4, "D", 60, 0.8)],
         )
 
+    def test_a_snare_heard_with_a_tom_needs_a_clear_lead(self):
+        close = [(0.0, 38, 90, 0.6), (0.0, 48, 80, 0.5)]
+        ahead = [(0.5, 38, 90, 0.9), (0.5, 48, 80, 0.5)]
+        apart = [(1.0, 38, 90, 0.4), (1.125, 48, 80, 0.9)]
+        events = score(close + ahead + apart, 120, 0, 4, "t", "a")["events"]
+        self.assertEqual(
+            [(e["step"], e["code"]) for e in events],
+            [(0, "T"), (4, "S"), (4, "T"), (8, "S"), (9, "T")],
+        )
+
     def test_kick_with_a_snare_spectrum_is_dropped_but_a_soft_kick_stays(self):
         bands = np.full((1200, 20), 0.01)
         kick, soft, snare = (1.0, 36, 100, 0.98), (2.0, 36, 80, 0.9), (3.0, 36, 90, 0.7)
