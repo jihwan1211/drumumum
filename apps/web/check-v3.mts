@@ -1,8 +1,47 @@
 import assert from "node:assert/strict";
+import {
+  detail,
+  type GradeResponse,
+  gradeResponse,
+  type SongDetail,
+} from "@drumrumrum/contracts/api";
 import { chromium } from "playwright-core";
+import { BEATS_PER_BAR, positions } from "./app/constants";
 
 const base = "http://127.0.0.1:3147";
 const checkV4 = process.argv.includes("--v4");
+const grades = { 초급: "beginner", 중급: "middle", 고급: "advanced" } as const;
+
+/** Marks that the published data calls for, by selector. */
+function expectedMarks(song: SongDetail, { events }: GradeResponse) {
+  const distinct = (positions: number[]) => new Set(positions).size;
+  const short = new Map(song.shortBars?.map((s) => [s.bar, s.beats]));
+  const beats = Array.from(
+    { length: song.barCount },
+    (_, i) => short.get(i + 1) ?? BEATS_PER_BAR,
+  );
+  return {
+    ".crescendo": events.filter((e) => e.dynamic?.kind === "crescendo").length,
+    ".diminuendo": events.filter((e) => e.dynamic?.kind === "diminuendo")
+      .length,
+    ".rim": events.filter((e) => e.articulation === "R").length,
+    ".ghost": events.filter((e) => e.ghost).length,
+    ".accent": distinct(
+      events.filter((e) => e.accent).map((e) => e.bar * 16 + e.step),
+    ),
+    ".subdivision-32": distinct(
+      events
+        .filter((e) => !Number.isInteger(e.step))
+        .map((e) => e.bar * 4 + Math.floor(e.step / 4)),
+    ),
+    [`g[transform^="translate(0 ${positions.D})"]`]: events.filter(
+      (e) => e.code === "D",
+    ).length,
+    ".meter": 1 + beats.filter((n, i) => i > 0 && n !== beats[i - 1]).length,
+    ".whole-rest": song.barCount - distinct(events.map((e) => e.bar)),
+  };
+}
+const seen = new Map<string, number>();
 const browser = await chromium.launch({
   channel: "chrome",
   headless: true,
@@ -19,16 +58,17 @@ try {
     if (msg.type() === "error" && /NaN|Infinity|hydration/i.test(msg.text()))
       errors.push(msg.text());
   });
-  for (const [id, title, bars] of [
-    ["horizon", "사건의 지평선", 123],
-    ["486", "비밀번호 486", 131],
-    ["oort", "오르트구름", 110],
+  const read = async (path: string) =>
+    (await page.request.get(`${base}/api/v1/songs/${path}`)).json();
+  for (const [id, title] of [
+    ["horizon", "사건의 지평선"],
+    ["486", "비밀번호 486"],
+    ["oort", "오르트구름"],
   ] as const) {
     await page.goto(base);
-    if (checkV4) {
-      const detail = await page.request.get(`${base}/api/v1/songs/${id}`);
-      assert.equal((await detail.json()).schemaVersion, 2);
-    }
+    const song = detail.parse(await read(id));
+    const bars = song.barCount;
+    if (checkV4) assert.equal(song.schemaVersion, 2);
     await page.locator(`.song[href*="id=${id}&"]`).waitFor();
     if (id === "horizon") await page.screenshot({ path: ".next/landing3.png" });
     await page.getByRole("searchbox").fill(title.replaceAll(" ", ""));
@@ -39,39 +79,25 @@ try {
     );
     await link.click();
     await page.getByRole("heading", { name: title, exact: true }).waitFor();
-    for (const name of ["초급", "중급", "고급"]) {
+    for (const name of ["초급", "중급", "고급"] as const) {
       await page.locator(".levels button").filter({ hasText: name }).click();
       await page.locator(".heading small").filter({ hasText: name }).waitFor();
       assert.equal(await page.locator(".wide .measure").count(), bars);
       assert.equal(await page.locator(".hand").count(), 0);
       assert.equal(await page.locator(".staff:not(:has(.measure))").count(), 0);
       assert.equal(await page.locator(".staff [d*='Infinity']").count(), 0);
-      if (checkV4) {
-        if (id === "horizon")
-          await page
-            .locator(".wide .crescendo")
-            .first()
-            .waitFor({ state: "attached" });
-        if (id === "486" && name !== "초급")
-          await page
-            .locator(".wide .diminuendo")
-            .first()
-            .waitFor({ state: "attached" });
-        if (name === "고급" && id !== "486") {
-          await page
-            .locator(".wide .subdivision-32")
-            .first()
-            .waitFor({ state: "attached" });
-          await page
-            .locator(".wide .rim")
-            .first()
-            .waitFor({ state: "attached" });
-        }
-        if (name === "고급")
-          await page
-            .locator(".wide .ghost")
-            .first()
-            .waitFor({ state: "attached" });
+      const score = gradeResponse.parse(
+        await read(
+          `${id}/arrangements/${grades[name]}?revision=${song.revision}`,
+        ),
+      );
+      for (const [mark, count] of Object.entries(expectedMarks(song, score))) {
+        assert.equal(
+          await page.locator(`.wide ${mark}`).count(),
+          count,
+          `${title} ${name} ${mark}`,
+        );
+        seen.set(mark, (seen.get(mark) ?? 0) + count);
       }
       if (id === "horizon" && name === "초급") {
         assert.equal(
@@ -113,6 +139,15 @@ try {
   await page.goto(`${base}/score?id=unknown`);
   await page.getByRole("alert").filter({ hasText: "공개된 악보" }).waitFor();
   assert.deepEqual(errors, []);
+  if (checkV4)
+    for (const mark of [
+      ".crescendo",
+      ".rim",
+      ".ghost",
+      ".accent",
+      ".subdivision-32",
+    ])
+      assert.ok(seen.get(mark), `${mark} 표기가 있는 곡이 없습니다`);
   console.log(checkV4 ? "V4 PASS" : "V3 PASS");
 } finally {
   await browser.close();

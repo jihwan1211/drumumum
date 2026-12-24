@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
+import { positions } from "./app/constants";
 
 const samples = process.env.DRUMLY_SAMPLE_DIR ?? "../../samples";
 mkdirSync(samples, { recursive: true });
@@ -28,10 +29,11 @@ try {
         json: {
           ...demo,
           revision: 1,
-          schemaVersion: 1,
+          schemaVersion: 2,
           timeSignature: [4, 4],
           barCount: 5,
           parts: ["A", "B"],
+          shortBars: [{ bar: 2, beats: 2 }],
         },
       });
     if (u.pathname.includes("/arrangements/"))
@@ -42,6 +44,14 @@ try {
           arrangementType: "solo-kit",
           difficulty: u.pathname.split("/").pop(),
           events: [
+            {
+              bar: 2,
+              step: 4,
+              code: "D",
+              articulation: "D",
+              note: 51,
+              velocity: 90,
+            },
             {
               bar: 5,
               step: 3,
@@ -83,6 +93,20 @@ try {
   assert.equal(await page.locator(".wide .measure").count(), 5);
   assert.equal(await page.locator(".compact .measure").count(), 5);
   assert.equal(await page.locator(".staff:empty").count(), 0);
+  // The opening 4/4, the short 2/4 bar and the return to 4/4.
+  assert.deepEqual(await page.locator(".wide .meter").allTextContents(), [
+    "44",
+    "24",
+    "44",
+  ]);
+  assert.equal(
+    await page
+      .locator(".wide .measure")
+      .nth(1)
+      .locator(`g[transform^="translate(0 ${positions.D})"]`)
+      .count(),
+    1,
+  );
   const tempo = page.getByRole("spinbutton", { name: "연습 BPM" });
   assert.match(await page.locator(".heading strong").innerText(), /= 125\.1$/);
   assert.equal(await tempo.inputValue(), "125.1");
