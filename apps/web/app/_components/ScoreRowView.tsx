@@ -1,3 +1,4 @@
+import type { Hit } from "@drumrumrum/contracts";
 import { memo, type ReactNode } from "react";
 import { BARS_PER_ROW } from "../constants";
 import type { Bars, Hand, LoopSelection } from "../types";
@@ -10,7 +11,9 @@ interface Props {
   hands?: Hand[][][];
   heading?: ReactNode;
   i: number;
+  barsPerRow: number;
   bars: Bars;
+  eventsByBar?: readonly Hit[][];
   selection: LoopSelection;
   playbackPosition: number;
   last: boolean;
@@ -22,35 +25,45 @@ export default memo(function ScoreRowView({
   hands,
   heading,
   i,
+  barsPerRow,
   bars,
+  eventsByBar,
   selection,
   playbackPosition,
   last,
   onSelectBar,
 }: Props) {
-  const start = i * BARS_PER_ROW;
+  const start = i * barsPerRow;
+  const rowLength = Math.min(barsPerRow, bars.length - start);
   return (
     <section id={"line" + i} aria-label={part}>
       {heading ?? <span className="part">{part}</span>}
       <StaffView
-        bars={bars.slice(start, start + BARS_PER_ROW)}
+        bars={bars.slice(start, start + barsPerRow)}
+        eventsByBar={eventsByBar}
         row={i}
+        barsPerRow={barsPerRow}
         hands={hands}
         playbackPosition={playbackPosition}
         last={last}
         selection={selection}
         onSelectBar={onSelectBar}
       />
-      {[0, MOBILE_BARS].map((offset) => (
+      {Array.from(
+        { length: Math.ceil(rowLength / MOBILE_BARS) },
+        (_, index) => index * MOBILE_BARS,
+      ).map((offset) => (
         <StaffView
           key={offset}
           compact
           offset={offset}
           bars={bars.slice(start + offset, start + offset + MOBILE_BARS)}
+          eventsByBar={eventsByBar}
           row={i}
+          barsPerRow={barsPerRow}
           hands={hands}
           playbackPosition={playbackPosition}
-          last={last && offset === MOBILE_BARS}
+          last={last && offset + MOBILE_BARS >= rowLength}
           selection={selection}
           onSelectBar={onSelectBar}
         />

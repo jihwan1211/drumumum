@@ -1,7 +1,7 @@
 import FillsController from "../_domain/fills/controller/FillsController";
 import NavigationView from "../_components/NavigationView";
 import { practice } from "../_domain/fills/practice";
-export const metadata = { title: "필인 연습 | drumrumrum" };
+export const metadata = { title: "필인 연습 | Drumly" };
 export default function Page() {
   return (
     <>

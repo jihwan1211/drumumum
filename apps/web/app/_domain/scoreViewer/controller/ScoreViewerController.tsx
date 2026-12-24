@@ -1,50 +1,66 @@
 "use client";
-import { useCallback, useState, useMemo } from "react";
-import { useFullscreen } from "../../../_hooks/useFullscreen";
-import { useScorePlayback } from "../../../_hooks/useScorePlayback";
-import PlaybackControlsView from "../../../_components/PlaybackControlsView";
-import ScoreView from "../../../_components/ScoreView";
-import ToolbarView from "../../../_components/ToolbarView";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { gradeLabel } from "../../../_utils/catalogApi";
+import { usePublishedScore } from "../hooks/api/usePublishedScore";
 import type { Song } from "../types";
+import ScorePlayerController from "./ScorePlayerController";
 
-function printScore() {
-  window.print();
-}
 export default function ScoreViewerController({ song }: { song: Song }) {
+  const params = useSearchParams();
+  const id = params.get("id");
+  const grade = params.get("difficulty");
   const [level, setLevel] = useState(1);
-  const { full, toggleFullscreen } = useFullscreen();
-  const { name, bars } = song.levels[level];
-  const { scoreProps, controlsProps } = useScorePlayback(bars, song.bpm);
-  const rows = useMemo(
-    () => song.parts.map((part) => ({ part })),
-    [song.parts],
-  );
-  const selectLevel = useCallback((index: number) => setLevel(index), []);
+  const { loaded, error, retry } = usePublishedScore(id, grade);
+  if (id === null)
+    return (
+      <ScorePlayerController
+        song={song}
+        level={level}
+        levels={song.levels}
+        bars={song.levels[level].bars}
+        onSelectLevel={setLevel}
+        genre="Pop Rock"
+      />
+    );
+  if (error)
+    return (
+      <main className="score-message" role="alert">
+        {error}
+        <button type="button" onClick={retry}>
+          다시 시도
+        </button>
+        <a href="/#library">악보 목록으로</a>
+      </main>
+    );
+  if (!loaded)
+    return (
+      <main role="status" className="score-message">
+        악보를 불러오는 중이에요.
+      </main>
+    );
+  const { song: current, bars, level: active } = loaded;
+  const select = (index: number) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("difficulty", current.difficulties[index]);
+    window.history.replaceState(null, "", url);
+  };
   return (
     <>
-      <main>
-        <ToolbarView
-          levels={song.levels}
-          level={level}
-          full={full}
-          onSelectLevel={selectLevel}
-          onToggleFullscreen={toggleFullscreen}
-          onPrint={printScore}
-        />
-        <ScoreView
-          title={song.title}
-          artist={song.artist}
-          bpm={song.bpm}
-          subtitle={
-            <>
-              Pop Rock <span>·</span> {name}
-            </>
-          }
-          rows={rows}
-          {...scoreProps}
-        />
-      </main>
-      <PlaybackControlsView {...controlsProps} />
+      {current.difficulties[active] !== (grade ?? "middle") && (
+        <div className="score-loading" role="status">
+          난이도 변경 중…
+        </div>
+      )}
+      <ScorePlayerController
+        key={`${id}-${current.revision}`}
+        song={current}
+        level={active}
+        levels={current.difficulties.map((d) => ({ name: gradeLabel[d] }))}
+        bars={bars}
+        events={loaded.events}
+        onSelectLevel={select}
+      />
     </>
   );
 }

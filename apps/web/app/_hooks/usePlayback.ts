@@ -1,92 +1,56 @@
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-} from "react";
-import { startPlayback } from "../_utils/audio/startPlayback";
+import type { Hit } from "@drumrumrum/contracts";
+import { useCallback, useState } from "react";
 import { BEATS_PER_BAR } from "../constants";
 import type { Bars } from "../types";
+import { useAudioPlayback } from "./useAudioPlayback";
 import { useBarLoop } from "./useBarLoop";
 
+export interface PlaybackOptions {
+  events?: readonly Hit[];
+  onRound?: () => void;
+  resumeAll?: boolean;
+}
 export function usePlayback(
   bars: Bars,
   originalBpm: number,
-  onRound?: () => void,
+  { events, onRound, resumeAll = false }: PlaybackOptions = {},
 ) {
   const [running, setRunning] = useState(false);
   const [bpm, setBpm] = useState(originalBpm);
   const [metronome, setMetronome] = useState(false);
   const [playbackPosition, setPlaybackPosition] = useState(-1);
   const [seekVersion, restart] = useState(0);
-
-  const audio = useRef<AudioContext | null>(null);
-  const resumeAt = useRef(0);
   const secondsPerBar = (BEATS_PER_BAR * 60) / bpm;
-
   const moveTo = useCallback((position: number) => {
-    resumeAt.current = position;
     setPlaybackPosition(position);
     restart((value) => value + 1);
   }, []);
-
-  const barLoop = useBarLoop(moveTo);
-  const loop = barLoop.range;
-  const repeatScore = !!onRound && !loop;
-  const total = bars.length;
-  const getBars = useEffectEvent(() => bars);
-  const nextRound = useEffectEvent(() => onRound?.());
+  const barLoop = useBarLoop(moveTo, resumeAll);
   const resetPlayback = useCallback(() => {
     setRunning(false);
     barLoop.clear();
     moveTo(0);
   }, [barLoop.clear, moveTo]);
-  useEffect(
-    () => () => {
-      void audio.current?.close();
-      audio.current = null;
-    },
-    [],
-  );
-
-  useEffect(() => {
-    if (!running || !audio.current) return;
-    return startPlayback(audio.current, {
-      getBars,
-      secondsPerBar,
-      startBar: resumeAt.current,
-      loop: repeatScore ? { start: 0, end: total } : loop,
-      metronome,
-      onPosition(position) {
-        if (repeatScore && position < resumeAt.current) nextRound();
-        resumeAt.current = position;
-        setPlaybackPosition(position);
-      },
-      onEnd() {
-        resumeAt.current = 0;
-        setPlaybackPosition(-1);
-        setRunning(false);
-      },
-    });
-  }, [
+  const resumeAudio = useAudioPlayback({
+    bars,
+    events,
     running,
-    total,
-    repeatScore,
     secondsPerBar,
-    loop,
     metronome,
     seekVersion,
-  ]);
-
+    position: playbackPosition,
+    selection: barLoop.selection,
+    onPosition: setPlaybackPosition,
+    onRound,
+    onEnd: () => {
+      setPlaybackPosition(-1);
+      setRunning(false);
+    },
+  });
   const togglePlayback = () => {
-    if (!running) {
-      audio.current ??= new AudioContext();
-      void audio.current.resume();
-    }
+    if (!running) resumeAudio();
     setRunning(!running);
   };
-
   return {
     playbackPosition,
     running,
@@ -100,7 +64,7 @@ export function usePlayback(
     resetPlayback,
     changeBpm: (value: number) => setBpm(value),
     toggleLoop: barLoop.toggle,
-    beginLoop: barLoop.begin,
+    cycleRepeat: barLoop.cycle,
     clearLoop: barLoop.clear,
     toggleMetronome: () => setMetronome((value) => !value),
   };

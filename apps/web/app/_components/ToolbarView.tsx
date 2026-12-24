@@ -8,7 +8,7 @@ interface Props {
   full: boolean;
   onSelectLevel: (index: number) => void;
   onToggleFullscreen: () => void;
-  onPrint: () => void;
+  onPrint?: () => void;
 }
 export default memo(function ToolbarView({
   levels,
@@ -49,10 +49,12 @@ export default memo(function ToolbarView({
         >
           {full ? <Minimize /> : <Maximize />}
         </button>
-        <button className="print" onClick={onPrint}>
-          <Printer />
-          인쇄
-        </button>
+        {onPrint && (
+          <button type="button" className="print" onClick={onPrint}>
+            <Printer />
+            인쇄
+          </button>
+        )}
       </div>
     </div>
   );

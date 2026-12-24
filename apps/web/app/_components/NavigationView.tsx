@@ -1,22 +1,47 @@
-import { Drum } from "lucide-react";
+import { AudioLines } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import HelpView from "./HelpView";
-
-export default function NavigationView({ fills = false }: { fills?: boolean }) {
+export default function NavigationView({
+  fills = false,
+  children,
+  onBrowse,
+}: {
+  fills?: boolean;
+  children?: ReactNode;
+  onBrowse?: () => void;
+}) {
   return (
     <header>
-      <nav aria-label="주 메뉴">
-        <div className="logo">
-          <Drum size={32} strokeWidth={2.5} />
-          drumrumrum
-        </div>
-        <Link href="/" aria-current={!fills ? "page" : undefined}>
+      <nav className="wrap" aria-label="주 메뉴">
+        <Link className="logo" href="/" aria-label="Drumly 홈">
+          <AudioLines size={34} strokeWidth={3} />
+          Drumly
+        </Link>
+        <Link
+          href="/#library"
+          id="browse"
+          onNavigate={
+            onBrowse
+              ? (event) => {
+                  event.preventDefault();
+                  onBrowse();
+                }
+              : undefined
+          }
+        >
+          악보 탐색
+        </Link>
+        <Link
+          href="/score"
+          aria-current={!children && !fills ? "page" : undefined}
+        >
           악보 뷰어
         </Link>
-        <Link href="/fills" aria-current={fills ? "page" : undefined}>
+        <Link href="/fills" id="fill" aria-current={fills ? "page" : undefined}>
           필인 연습
         </Link>
-        <HelpView />
+        {children ?? <HelpView />}
       </nav>
     </header>
   );

@@ -1,13 +1,14 @@
-import { BARS_PER_ROW, BEATS_PER_BAR } from "../../../constants";
+import { BEATS_PER_BAR } from "../../../constants";
 import type { Bars, Hand } from "../../../types";
+import { BARS_PER_EXERCISE } from "../constants";
 import type { Exercise } from "../types";
 
 export function fillHands(bars: Bars, exercises: Exercise[]): Hand[][][] {
   return exercises.flatMap(({ length }, row) => {
-    const start = row * BARS_PER_ROW;
-    const firstBeat = (BARS_PER_ROW - length) * BEATS_PER_BAR;
+    const start = row * BARS_PER_EXERCISE;
+    const firstBeat = (BARS_PER_EXERCISE - length) * BEATS_PER_BAR;
     let tripletStrokes = 0;
-    return bars.slice(start, start + BARS_PER_ROW).map((bar, i) =>
+    return bars.slice(start, start + BARS_PER_EXERCISE).map((bar, i) =>
       bar.map((beat, j) => {
         if (i * BEATS_PER_BAR + j < firstBeat) return [];
         const hits = beat.split(" ");

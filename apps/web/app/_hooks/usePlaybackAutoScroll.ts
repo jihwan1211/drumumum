@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { BARS_PER_ROW } from "../constants";
 
 const PLAYER_CLEARANCE_PX = 110;
 const LOOP_BANNER_CLEARANCE_PX = 48;
@@ -7,8 +6,9 @@ const LOOP_BANNER_CLEARANCE_PX = 48;
 export function usePlaybackAutoScroll(
   playbackPosition: number,
   looping: boolean,
+  barsPerRow: number,
 ) {
-  const line = Math.floor(playbackPosition / BARS_PER_ROW);
+  const line = Math.floor(playbackPosition / barsPerRow);
 
   useEffect(() => {
     const row = document.getElementById("line" + line);

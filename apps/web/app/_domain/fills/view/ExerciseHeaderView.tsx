@@ -17,8 +17,7 @@ export default function ExerciseHeaderView({
   return (
     <div className="exercise">
       <span className="part">
-        {fillLength === 0.5 ? "리듬 2박 + 필인 2박" : `${fillLength}마디`} ·{" "}
-        {part}
+        {fillLength === 0.5 ? "리듬 2박 + 필인 2박" : "필인 4박"} · {part}
       </span>
       <button type="button" aria-pressed={rowActive} onClick={onLoopRow}>
         한 줄 반복

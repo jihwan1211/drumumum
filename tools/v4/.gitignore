@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+.ruff_cache/
+.pytest_cache/
+*.th
+*.onnx
+*.wav
+*.mp3
+*.flac
+*.npy
+*.npz
+*.mid
+

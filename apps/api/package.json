@@ -1,0 +1,30 @@
+{
+  "name": "@drumrumrum/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:local": "wrangler d1 migrations apply drumly-local --local --config wrangler.local.json",
+    "library": "tsx src/tools/cli.ts",
+    "openapi": "tsx src/tools/openapi.ts",
+    "build": "pnpm openapi && wrangler deploy --dry-run --config wrangler.local.json --outdir dist",
+    "dev": "wrangler dev --local --config wrangler.local.json"
+  },
+  "dependencies": {
+    "@drumrumrum/contracts": "workspace:*",
+    "drizzle-orm": "^0.45.1",
+    "hono": "^4.13.28",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "@drumrumrum/score-core": "workspace:*",
+    "@types/node": "^22",
+    "drizzle-kit": "^0.31.8",
+    "tsx": "^4.23.16",
+    "vitest": "^4.0.0",
+    "wrangler": "4.175.0"
+  }
+}

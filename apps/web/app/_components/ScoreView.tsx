@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import type { Hit } from "@drumrumrum/contracts";
 import { Music2 } from "lucide-react";
-import { BARS_PER_ROW } from "../constants";
+import { type ReactNode, useMemo } from "react";
+
 import type { Bars, Hand, LoopSelection } from "../types";
 import ScoreRowView from "./ScoreRowView";
 
@@ -10,6 +11,8 @@ interface Props {
   bpm: number;
   subtitle: ReactNode;
   bars: Bars;
+  events?: readonly Hit[];
+  barsPerRow: number;
   rows: Array<{ part: string; heading?: ReactNode }>;
   hands?: Hand[][][];
   selection: LoopSelection;
@@ -22,13 +25,21 @@ export default function ScoreView({
   bpm,
   subtitle,
   bars,
+  events,
+  barsPerRow,
   rows,
   hands,
   selection,
   playbackPosition,
   onSelectBar,
 }: Props) {
-  const currentRow = Math.floor(playbackPosition / BARS_PER_ROW);
+  const currentRow = Math.floor(playbackPosition / barsPerRow);
+  const eventsByBar = useMemo(() => {
+    if (!events) return undefined;
+    const groups: Hit[][] = Array.from({ length: bars.length }, () => []);
+    for (const hit of events) groups[hit.bar - 1].push(hit);
+    return groups;
+  }, [bars.length, events]);
   return (
     <div className="scroll">
       <article>
@@ -48,7 +59,9 @@ export default function ScoreView({
             hands={hands}
             heading={heading}
             i={i}
+            barsPerRow={barsPerRow}
             bars={bars}
+            eventsByBar={eventsByBar}
             playbackPosition={currentRow === i ? playbackPosition : -1}
             last={i === rows.length - 1}
             selection={selection}
@@ -56,7 +69,7 @@ export default function ScoreView({
           />
         ))}
         <footer>
-          drumrumrum <span>{bars.length} 마디</span>
+          Drumly <span>{bars.length} 마디</span>
         </footer>
       </article>
     </div>

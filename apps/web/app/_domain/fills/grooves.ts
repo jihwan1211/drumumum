@@ -1,0 +1,16 @@
+export const grooves = {
+  basic: ["8비트", "HK H", "HS H", "HK H", "HS H"],
+  quarter: ["4비트", "HK", "HS", "HK", "HS"],
+  doubleOne: ["1박 더블 킥", "HK HK", "HS H", "HK H", "HS H"],
+  doubleThree: ["3박 더블 킥", "HK H", "HS H", "HK HK", "HS H"],
+  pickup: ["2박 뒤 킥", "HK H", "HS HK", "HK H", "HS H"],
+  fourFloor: ["포 온 더 플로어", "HK H", "HSK H", "HK H", "HSK H"],
+  openHat: ["오픈 하이햇", "HK H", "HS O", "HK HK", "HS H"],
+  sync: ["16분 엇박 킥", "HK H H K", "HS H", "H HK", "HS H"],
+  triplet: ["셋잇단 리듬", "HK H H", "HS H H", "HK H HK", "HS H H"],
+  offkick: ["엇박 킥", "HK H", "HS HK", "H HK", "HS O"],
+  sixteenth: ["16비트", "HK H H H", "HS H H H", "HK H HK H", "HS H H H"],
+  ghost: ["고스트 노트", "HK G H G", "HS H", "HK G HK G", "HS H"],
+  tripletGhost: ["셋잇단 고스트", "HK G H", "HS H K", "H G HK", "HS G H"],
+  funk: ["펑크", "HK G H K", "HS G O K", "H K HK G", "HS H"],
+} as const;

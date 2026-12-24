@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 
-mkdirSync("../../samples", { recursive: true });
+const samples = process.env.DRUMLY_SAMPLE_DIR ?? "../../samples";
+mkdirSync(samples, { recursive: true });
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
   const page = await browser.newPage({
@@ -12,7 +13,77 @@ try {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.setDefaultTimeout(8000);
+  // A deterministic catalog exercises the UI even on an empty local database.
+  const demo = {
+    songId: "demo",
+    title: "한 페이지가 될 수 있게",
+    artist: "DAY6",
+    bpm: 172,
+    difficulties: ["beginner", "middle", "advanced"],
+  };
+  await page.route("**/api/v1/songs**", (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname.endsWith("/demo"))
+      return route.fulfill({
+        json: {
+          ...demo,
+          revision: 1,
+          schemaVersion: 1,
+          timeSignature: [4, 4],
+          barCount: 5,
+          parts: ["A", "B"],
+        },
+      });
+    if (u.pathname.includes("/arrangements/"))
+      return route.fulfill({
+        json: {
+          songId: "demo",
+          revision: 1,
+          arrangementType: "solo-kit",
+          difficulty: u.pathname.split("/").pop(),
+          events: [
+            {
+              bar: 5,
+              step: 3,
+              code: "K",
+              articulation: "K",
+              note: 36,
+              velocity: 90,
+            },
+          ],
+        },
+      });
+    return route.fulfill({ json: { items: [demo], nextCursor: null } });
+  });
   await page.goto("http://127.0.0.1:3147", { waitUntil: "networkidle" });
+  await page.getByRole("searchbox").fill("day6");
+  await page.getByRole("searchbox").press("Enter");
+  await page.locator("#filters").getByText("초급").click();
+  await page.locator('.song[href*="difficulty=beginner"]').waitFor();
+  await page.locator(".mark").first().click();
+  await page.getByRole("button", { name: "내 악보함" }).click();
+  await page.getByRole("heading", { name: "내 악보함" }).waitFor();
+  await page.locator(".song").waitFor();
+  assert.equal(await page.locator(".song").count(), 1);
+  await page.locator(".song-tempo").click();
+  await page.getByRole("button", { name: "메트로놈 시작" }).click();
+  await page.locator(".beats .on").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "악보 탐색" }).click();
+  await page.getByRole("heading", { name: "전체 악보" }).waitFor();
+  await page.locator(".song").click();
+  await page.getByRole("heading", { name: demo.title }).waitFor();
+  await page.locator(".levels button").filter({ hasText: "고급" }).click();
+  await page.locator(".heading small").filter({ hasText: "고급" }).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("difficulty"), "advanced");
+  await page.reload();
+  await page.locator(".heading small").filter({ hasText: "고급" }).waitFor();
+  assert.equal(await page.locator(".wide .measure").count(), 5);
+  assert.equal(await page.locator(".compact .measure").count(), 5);
+  assert.equal(await page.locator(".staff:empty").count(), 0);
+  await page.unroute("**/api/v1/songs**");
+  await page.getByRole("link", { name: "악보 뷰어" }).click();
+  await page.getByRole("heading", { name: "Midnight Drive" }).waitFor();
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
@@ -22,7 +93,7 @@ try {
     await page.locator("small").filter({ hasText: name }).waitFor();
     const pdf = await page.pdf({
       preferCSSPageSize: true,
-      path: "../../samples/" + name + ".pdf",
+      path: `${samples}/${name}.pdf`,
     });
     assert.equal(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length, 1);
   }
@@ -71,10 +142,17 @@ try {
   assert.ok(Number(await position.inputValue()) > 4.1);
   await page.getByTitle("처음으로").click();
   assert.equal(await position.inputValue(), "0");
-  const repeat = page.getByRole("button", { name: "구간 반복", exact: true });
+  const repeat = page.locator(".repeat-mode");
+  const selectRange = async () => {
+    assert.equal(await repeat.getAttribute("aria-label"), "반복 안 함");
+    await repeat.click();
+    assert.equal(await repeat.getAttribute("aria-label"), "전체 반복");
+    await repeat.click();
+    assert.equal(await repeat.getAttribute("aria-label"), "구간 반복");
+  };
   const measure = (bar: number) =>
     page.getByRole("button", { name: bar + "마디 선택", exact: true });
-  await repeat.click();
+  await selectRange();
   await measure(5).press("Enter");
   await measure(4).press("Space");
   assert.equal(await position.inputValue(), "3");
@@ -126,7 +204,7 @@ try {
       .locator("aside")
       .evaluate((el) => el.scrollWidth <= el.clientWidth),
   );
-  await repeat.click();
+  await selectRange();
   await measure(2).click();
   await measure(5).click();
   assert.equal(await page.locator(".compact [data-loop]").count(), 4);
@@ -137,20 +215,21 @@ try {
   const endLoop = page.getByRole("button", { name: "반복 종료", exact: true });
   await endLoop.click();
   assert.equal(await repeat.getAttribute("aria-pressed"), "false");
-  await repeat.click();
+  await selectRange();
   await measure(2).click();
   await repeat.click();
   assert.equal(await page.locator(".loop-banner").count(), 0);
   assert.equal(await page.locator("[data-loop]").count(), 0);
   await page.getByRole("link", { name: "필인 연습" }).click();
   await page.getByRole("heading", { name: "필인 연습" }).waitFor();
+  assert.equal(await page.locator(".tools .print").count(), 0);
   assert.equal(await tempo.inputValue(), "70");
   const hands = page.getByRole("button", { name: "손 순서", exact: true });
   assert.equal(await page.locator(".hand").count(), 0);
   await hands.click();
   assert.equal(
     (await page.locator("#line0 .compact .hand").allTextContents()).join(""),
-    "RLRLRL",
+    "RRL",
   );
   assert.equal(
     await page
@@ -165,7 +244,7 @@ try {
   await hands.click();
   assert.equal(
     await page.locator(".levels button[aria-pressed=true]").innerText(),
-    "Lv.2",
+    "Lv.1",
   );
   assert.ok(
     await page.evaluate(
@@ -187,7 +266,9 @@ try {
         "RLRLRL",
       );
     const rows = page.locator(".exercise");
-    assert.equal(await rows.count(), 9);
+    assert.equal(await rows.count(), 12);
+    assert.equal(await page.locator(".compact .measure").count(), 24);
+    assert.equal(await page.locator(".wide .measure").count(), 24);
     assert.deepEqual(
       await rows.evaluateAll((items) =>
         items.map((row) =>
@@ -197,7 +278,7 @@ try {
           ),
         ),
       ),
-      Array.from({ length: 9 }, (_, i) => [
+      Array.from({ length: 12 }, (_, i) => [
         "한 줄 반복",
         i < 3 ? "마지막 마디 반복" : "필인만 반복",
       ]),
@@ -213,39 +294,39 @@ try {
     assert.equal(await page.locator("[data-loop]").count(), 0);
   }
   await page.getByRole("button", { name: "마지막 마디 반복" }).first().click();
-  assert.equal(await position.inputValue(), "3");
+  assert.equal(await position.inputValue(), "1");
   assert.equal(await page.locator(".compact [data-loop]").count(), 1);
   await endLoop.waitFor();
   await page.getByTitle("재생", { exact: true }).click();
-  await waitForBar(3.82, 4);
-  await waitForBar(3, 3.3);
+  await waitForBar(1.82, 2);
+  await waitForBar(1, 1.3);
   await page.getByTitle("일시정지").click();
   await page
     .locator("#line3")
     .getByRole("button", { name: "필인만 반복" })
     .click();
-  assert.equal(await position.inputValue(), "15");
+  assert.equal(await position.inputValue(), "7");
   await page.setViewportSize({ width: 1320, height: 900 });
   await page
     .locator("#line6")
     .getByRole("button", { name: "필인만 반복" })
     .click();
-  assert.equal(await position.inputValue(), "26");
-  assert.equal(await page.locator(".wide [data-loop]").count(), 2);
+  assert.equal(await position.inputValue(), "13");
+  assert.equal(await page.locator(".wide [data-loop]").count(), 1);
   await page.getByRole("button", { name: "한 줄 반복" }).nth(6).click();
-  assert.equal(await position.inputValue(), "24");
-  assert.equal(await page.locator(".wide [data-loop]").count(), 4);
+  assert.equal(await position.inputValue(), "12");
+  assert.equal(await page.locator(".wide [data-loop]").count(), 2);
   await page.getByTitle("재생", { exact: true }).click();
-  await waitForBar(24.1, 25);
+  await waitForBar(12.1, 13);
   await endLoop.click();
   assert.equal(await repeat.getAttribute("aria-pressed"), "false");
-  await waitForBar(24.25, 25);
+  await waitForBar(12.25, 13);
   await tempo.fill("85");
   await tempo.press("Enter");
   const clickTrack = page.getByTitle("메트로놈");
   await clickTrack.click();
   await page.getByRole("button", { name: "한 줄 반복" }).nth(1).click();
-  await waitForBar(4.1, 5);
+  await waitForBar(2.1, 3);
   await page.getByRole("button", { name: "Lv.4" }).click();
   assert.equal(await repeat.getAttribute("aria-pressed"), "true");
   await page.getByRole("button", { name: "Lv.2" }).click();
@@ -261,41 +342,105 @@ try {
   const labels = () => page.locator(".exercise .part").allTextContents();
   const original = await labels();
   await shuffle.click();
-  assert.equal(await shuffle.getAttribute("aria-pressed"), "true");
+  const checkRandom = async (mode: string, enabled = true) => {
+    assert.equal(await shuffle.getAttribute("aria-pressed"), String(enabled));
+    assert.equal(await repeat.getAttribute("aria-label"), mode);
+  };
+  await checkRandom("전체 반복");
+  await page.getByRole("button", { name: "Lv.3" }).click();
+  await checkRandom("전체 반복");
+  await page.getByRole("button", { name: "Lv.2" }).click();
+  await checkRandom("전체 반복");
+  assert.equal(await position.inputValue(), "0");
+  const rowLoop = page.getByRole("button", { name: "한 줄 반복" }).first();
+  await rowLoop.click();
+  await checkRandom("구간 반복");
+  await rowLoop.click();
+  await checkRandom("전체 반복");
+  await repeat.click();
+  await checkRandom("구간 반복");
+  await repeat.click();
+  await checkRandom("반복 안 함", false);
+  await rowLoop.click();
+  await shuffle.click();
+  await checkRandom("구간 반복");
+  await endLoop.click();
+  await checkRandom("전체 반복");
+  await page.getByTitle("재생", { exact: true }).click();
   await tempo.fill("240");
   await tempo.press("Enter");
   await page
-    .locator("#line8")
+    .locator("#line11")
     .getByRole("button", { name: "필인만 반복" })
     .click();
-  await waitForBar(35.6, 36);
-  await waitForBar(34, 34.5);
+  await waitForBar(23.6, 24);
+  await waitForBar(23, 23.5);
   assert.deepEqual(await labels(), original);
   await endLoop.click();
-  await waitForBar(35.5, 36);
+  await checkRandom("전체 반복");
+  await waitForBar(23.5, 24);
   await waitForBar(0, 0.6);
   const changed = await labels();
   assert.equal(
     (await page.locator("#line0 .wide .hand").allTextContents()).join(""),
     "RLRLRLRL",
   );
-  assert.equal(changed.length, 9);
+  assert.equal(changed.length, 12);
   changed.forEach((label, i) => {
     assert.notEqual(label, original[i]);
     assert.equal(label.split("→")[0], original[i].split("→")[0]);
   });
   await shuffle.click();
+  assert.equal(await repeat.getAttribute("aria-label"), "전체 반복");
   await page
     .locator(".wide")
-    .getByLabel("36마디로 이동", { exact: true })
+    .getByLabel("24마디로 이동", { exact: true })
+    .click();
+  await waitForBar(23.5, 24);
+  await waitForBar(0, 0.6);
+  assert.deepEqual(await labels(), changed);
+  await repeat.click();
+  await page.getByText("악보에서 시작 마디를 선택하세요").waitFor();
+  await repeat.click();
+  assert.equal(await repeat.getAttribute("aria-label"), "반복 안 함");
+  await page
+    .locator(".wide")
+    .getByLabel("24마디로 이동", { exact: true })
     .click();
   await page.getByTitle("재생", { exact: true }).waitFor();
   assert.deepEqual(await labels(), changed);
   await page.getByRole("link", { name: "악보 뷰어" }).click();
   await page.getByRole("heading", { name: "Midnight Drive" }).waitFor();
   assert.equal(await tempo.inputValue(), "104");
+  assert.equal(await page.getByRole("button", { name: "인쇄" }).count(), 1);
   assert.equal(await shuffle.count(), 0);
   assert.equal(await hands.count(), 0);
+  const layout = () =>
+    page.evaluate(() => {
+      return ["nav a[href='/']", "nav a[href='/fills']", ".toolbar", "h1"].map(
+        (selector) => {
+          const el = document.querySelector(selector);
+          if (!el) throw new Error(selector);
+          const { top, height } = el.getBoundingClientRect();
+          return [top, height];
+        },
+      );
+    });
+  for (const width of [375, 430, 810, 1320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const viewer = await layout();
+    await page.getByRole("link", { name: "필인 연습" }).click();
+    await page.getByRole("heading", { name: "필인 연습" }).waitFor();
+    assert.deepEqual(await layout(), viewer, String(width));
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.getByRole("link", { name: "악보 뷰어" }).click();
+    await page.getByRole("heading", { name: "Midnight Drive" }).waitFor();
+    assert.deepEqual(await layout(), viewer);
+  }
   assert.deepEqual(errors, []);
   console.log("PASS");
 } finally {

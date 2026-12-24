@@ -1,11 +1,42 @@
+import type { Hit } from "@drumrumrum/contracts";
 import { BARS_PER_ROW, BEATS_PER_BAR, STAFF_LINE_YS } from "../constants";
 import type { Bars, Hand, LoopSelection } from "../types";
 import BeatView from "./BeatView";
 
+const STEPS_PER_BEAT = 4;
+const STEPS_PER_BAR = STEPS_PER_BEAT * BEATS_PER_BAR;
+
+// Let a beat with eight subdivisions borrow space from its neighbours.
+// Notes, hairpins, the partial loop shade and the playhead use one time map.
+function measureLayout(bar: string[], width: number) {
+  const counts = bar.map((v) => v.split(" ").length);
+  const weights = counts.map((n) => (n === 8 ? 2 : 1));
+  const unit =
+    (width - (counts.includes(8) ? 22 : 12)) /
+    weights.reduce((sum, n) => sum + n, 0);
+  let left = 11;
+  const beats = weights.map((weight, i) => {
+    const width = unit * weight;
+    const start = left + Math.min(6, width / counts[i] / 2);
+    const beat = { start, left, width };
+    left += width;
+    return beat;
+  });
+  const position = (step: number, anchor: "left" | "start") => {
+    const beat = beats[Math.floor(step / STEPS_PER_BEAT)];
+    return (
+      beat[anchor] + ((step % STEPS_PER_BEAT) * beat.width) / STEPS_PER_BEAT
+    );
+  };
+  return { beats, position };
+}
+
 export default function StaffView({
   row,
+  barsPerRow = BARS_PER_ROW,
   hands,
   bars,
+  eventsByBar,
   selection,
   playbackPosition,
   onSelectBar,
@@ -14,8 +45,10 @@ export default function StaffView({
   offset = 0,
 }: {
   row: number;
+  barsPerRow?: number;
   hands?: Hand[][][];
   bars: Bars;
+  eventsByBar?: readonly Hit[][];
   selection: LoopSelection;
   playbackPosition: number;
   onSelectBar: (target: number) => void;
@@ -26,11 +59,18 @@ export default function StaffView({
   const margin = row === 0 && !offset ? 54 : 32;
   const width = compact ? 510 : 960;
   const w = (width - margin) / bars.length;
+  const firstBar = row * barsPerRow + offset;
+  const hasDynamics = bars.some((_, i) =>
+    eventsByBar?.[firstBar + i].some((event) => event.dynamic),
+  );
   return (
     <svg
-      viewBox={`0 0 ${width} 98`}
+      viewBox={`0 0 ${width} ${hasDynamics ? 106 : 98}`}
       className={compact ? "staff compact" : "staff wide"}
     >
+      <title>
+        {firstBar + 1}–{firstBar + bars.length}마디
+      </title>
       {STAFF_LINE_YS.map((y) => (
         <path
           key={y}
@@ -59,8 +99,11 @@ export default function StaffView({
         </text>
       )}
       {bars.map((bar, i) => {
-        const n = row * BARS_PER_ROW + i + offset;
-        const selecting = selection.mode !== "off";
+        const n = firstBar + i;
+        const events = eventsByBar?.[n];
+        const layout = measureLayout(bar, w);
+        const selecting =
+          selection.mode === "selecting" || selection.mode === "active";
         const highlighted =
           selection.mode === "active"
             ? n + 1 > selection.range.start && n < selection.range.end
@@ -69,7 +112,10 @@ export default function StaffView({
           highlighted &&
           selection.mode === "active" &&
           selection.range.start > n
-            ? 11 + (selection.range.start - n) * (w - 12)
+            ? layout.position(
+                (selection.range.start - n) * STEPS_PER_BAR,
+                "left",
+              )
             : 0;
         const selected = playbackPosition >= n && playbackPosition < n + 1;
         return (
@@ -103,15 +149,48 @@ export default function StaffView({
             <text x="0" y="20" textAnchor="middle" fill="#757580" fontSize="11">
               {n + 1}
             </text>
-            {bar.map((beat, j) => (
-              <BeatView
-                key={j}
-                value={beat}
-                hands={hands?.[n][j]}
-                start={17 + (j * (w - 12)) / BEATS_PER_BAR}
-                width={(w - 12) / BEATS_PER_BAR}
+            {bar.every((beat) => beat === "") ? (
+              <rect
+                className="rest whole-rest"
+                x={w / 2 - 7}
+                y={STAFF_LINE_YS[1]}
+                width={14}
+                height={5}
+                fill="currentColor"
               />
-            ))}
+            ) : (
+              bar.map((beat, j) => (
+                <BeatView
+                  key={layout.beats[j].start}
+                  value={beat}
+                  beatStart={j * STEPS_PER_BEAT}
+                  events={events}
+                  hands={hands?.[n][j]}
+                  start={layout.beats[j].start}
+                  width={layout.beats[j].width}
+                />
+              ))
+            )}
+            {events?.map(({ step, dynamic }) => {
+              if (!dynamic) return null;
+              const from = layout.position(step, "start") - 4;
+              const to = Math.min(
+                layout.position(dynamic.end, "start") + 4,
+                w - 2,
+              );
+              const [tip, mouth] =
+                dynamic.kind === "crescendo" ? [from, to] : [to, from];
+              return (
+                <path
+                  key={step}
+                  className={dynamic.kind}
+                  d={`M${mouth} 93L${tip} 98L${mouth} 103`}
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  fill="none"
+                />
+              );
+            })}
             <path
               d={`M${w - 0.8} 44V81`}
               stroke="currentColor"
@@ -123,7 +202,10 @@ export default function StaffView({
             {selected && (
               <rect
                 className="cursor"
-                x={11 + (playbackPosition - n) * (w - 12)}
+                x={layout.position(
+                  (playbackPosition - n) * STEPS_PER_BAR,
+                  "left",
+                )}
                 y="5"
                 width="2"
                 height="84"

@@ -2,7 +2,7 @@ import type { Bars } from "../../types";
 export interface Exercise {
   rhythm: string;
   title: string;
-  length: number;
+  length: 0.5 | 1;
 }
 export interface Practice {
   title: string;
