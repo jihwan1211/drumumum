@@ -25,7 +25,7 @@ export function repositories(binding: D1Database) {
       ),
   };
   const songs: SongsRepository = {
-    async list({ q, difficulty: grade, cursor, limit }) {
+    async list({ q, cursor, limit }) {
       return db
         .select(summary)
         .from(s)
@@ -34,9 +34,6 @@ export function repositories(binding: D1Database) {
           and(
             cursor ? gt(s.id, cursor) : undefined,
             q ? sql`instr(${s.searchKey},${normalizeSearch(q)})>0` : undefined,
-            grade
-              ? sql`exists(select 1 from arrangements where revision_id = ${r.id} and difficulty = ${grade})`
-              : undefined,
           ),
         )
         .orderBy(s.id)

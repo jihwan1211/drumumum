@@ -19,19 +19,6 @@
             }
           },
           {
-            "name": "difficulty",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "beginner",
-                "middle",
-                "advanced"
-              ]
-            }
-          },
-          {
             "name": "cursor",
             "in": "query",
             "required": false,

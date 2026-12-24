@@ -1,9 +1,8 @@
-import type { Difficulty } from "@drumrumrum/contracts";
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { use } from "react";
 import { browser } from "react-dom";
 import { catalogPages } from "@/_domain/landing/hooks/api/catalogQueries";
-export function useCatalog(query: string, level: Difficulty | "") {
+export function useCatalog(query: string) {
   use(browser("The songs API is only reachable from the browser."));
   const {
     data,
@@ -11,7 +10,7 @@ export function useCatalog(query: string, level: Difficulty | "") {
     isFetchingNextPage,
     isFetchNextPageError,
     ...rest
-  } = useSuspenseInfiniteQuery(catalogPages(query, level));
+  } = useSuspenseInfiniteQuery(catalogPages(query));
   return {
     songs: data,
     hasMore: hasNextPage,

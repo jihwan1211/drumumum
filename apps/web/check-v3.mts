@@ -73,9 +73,8 @@ try {
     if (id === "horizon") await page.screenshot({ path: ".next/landing3.png" });
     await page.getByRole("searchbox").fill(title.replaceAll(" ", ""));
     await page.getByRole("searchbox").press("Enter");
-    await page.locator("#filters").getByText("초급").click();
     const link = page.locator(
-      `.song[href="/score?id=${id}&difficulty=beginner"]`,
+      `.meta a[href="/score?id=${id}&difficulty=beginner"]`,
     );
     await link.click();
     await page.getByRole("heading", { name: title, exact: true }).waitFor();

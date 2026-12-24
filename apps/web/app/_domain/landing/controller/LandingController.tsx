@@ -1,5 +1,4 @@
 "use client";
-import type { Difficulty } from "@drumrumrum/contracts";
 import { Timer } from "lucide-react";
 import { useRef, useState } from "react";
 import NavigationView from "@/_components/NavigationView";
@@ -8,19 +7,16 @@ import { useCatalogPreview } from "@/_domain/landing/hooks/api/useCatalogPreview
 import { useBookmarks } from "@/_domain/landing/hooks/useBookmarks";
 import type { Track } from "@/_domain/landing/types";
 import CatalogBoundaryView from "@/_domain/landing/view/CatalogBoundaryView";
-import DifficultyFilterView from "@/_domain/landing/view/DifficultyFilterView";
 import MetronomeView from "@/_domain/landing/view/MetronomeView";
 import SearchView from "@/_domain/landing/view/SearchView";
 export default function LandingController() {
   const [query, setQuery] = useState("");
-  const [level, setLevel] = useState<Difficulty | "">("");
   const [player, setPlayer] = useState<Track | null | undefined>();
   const { tags, completeCatalog } = useCatalogPreview();
   const { ids, toggle } = useBookmarks(completeCatalog);
   const library = useRef<HTMLElement>(null);
   const show = (value = "") => {
     setQuery(value.trim());
-    setLevel("");
     library.current?.scrollIntoView({ behavior: "smooth" });
   };
   return (
@@ -45,11 +41,9 @@ export default function LandingController() {
                 </button>
               )}
             </div>
-            <DifficultyFilterView level={level} onSelectLevel={setLevel} />
-            <CatalogBoundaryView key={`${level}:${query}`}>
+            <CatalogBoundaryView key={query}>
               <CatalogListController
                 query={query}
-                level={level}
                 bookmarkIds={ids}
                 onToggleBookmark={toggle}
                 onOpenMetronome={setPlayer}

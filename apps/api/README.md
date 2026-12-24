@@ -8,7 +8,7 @@
 
 | 요청 예시 | 동작 |
 |---|---|
-| GET /api/v1/songs?q=테스트&difficulty=middle&limit=20 | 공개 곡을 ID 오름차순으로 반환한다. 다음 페이지는 nextCursor를 cursor로 전달한다. |
+| GET /api/v1/songs?q=테스트&limit=20 | 공개 곡을 ID 오름차순으로 반환한다. 다음 페이지는 nextCursor를 cursor로 전달한다. |
 | GET /api/v1/songs/sample | 현재 공개 버전 번호, 난이도와 마디 정보를 제공한다. |
 | GET /api/v1/songs/sample/arrangements/middle?revision=1 | 상세에서 받은 버전에 맞는 악보 타격을 반환한다. |
 

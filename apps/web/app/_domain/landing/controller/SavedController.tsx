@@ -1,15 +1,12 @@
 "use client";
-import type { Difficulty } from "@drumrumrum/contracts";
 import { Timer } from "lucide-react";
 import { useState } from "react";
 import NavigationView from "@/_components/NavigationView";
 import SavedListController from "@/_domain/landing/controller/SavedListController";
 import type { Track } from "@/_domain/landing/types";
 import CatalogBoundaryView from "@/_domain/landing/view/CatalogBoundaryView";
-import DifficultyFilterView from "@/_domain/landing/view/DifficultyFilterView";
 import MetronomeView from "@/_domain/landing/view/MetronomeView";
 export default function SavedController() {
-  const [level, setLevel] = useState<Difficulty | "">("");
   const [player, setPlayer] = useState<Track | null | undefined>();
   return (
     <>
@@ -25,9 +22,8 @@ export default function SavedController() {
             <div className="row">
               <h1>내 악보함</h1>
             </div>
-            <DifficultyFilterView level={level} onSelectLevel={setLevel} />
             <CatalogBoundaryView>
-              <SavedListController level={level} onOpenMetronome={setPlayer} />
+              <SavedListController onOpenMetronome={setPlayer} />
             </CatalogBoundaryView>
           </section>
         </main>

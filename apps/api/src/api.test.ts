@@ -148,7 +148,7 @@ it("짧은 마디가 있는 곡에만 그 길이를 응답한다", async () => {
   expect(detail.parse(await request("/short")).shortBars).toEqual(shortBars);
   expect(await request("/steady")).not.toHaveProperty("shortBars");
 }, 30000);
-it("검색, 필터, 페이지 이동과 잘못된 요청을 처리한다", async () => {
+it("검색, 페이지 이동과 잘못된 요청을 처리한다", async () => {
   const db = proxy.env.DB;
   for (const id of ["search1", "search2"]) {
     const data = fixture(id);
@@ -156,7 +156,7 @@ it("검색, 필터, 페이지 이동과 잘못된 요청을 처리한다", async
     await register(db, data);
     await publish(db, id, "publish", 1, null, "publish");
   }
-  const path = "?q=별헤는&difficulty=middle&limit=1";
+  const path = "?q=별헤는&limit=1";
   const page = catalog.parse(await request(path));
   expect(page.nextCursor).toBe("search1");
   expect(
@@ -168,7 +168,7 @@ it("검색, 필터, 페이지 이동과 잘못된 요청을 처리한다", async
   expect(catalog.parse(await request("?q=%25")).items.length).toBe(0);
   for (const url of [
     "?limit=51",
-    "?difficulty=intro",
+    "?difficulty=middle",
     "/search1/arrangements/intro?revision=1",
     "/search1/arrangements/middle",
     "/search1/arrangements/middle?revision=0",

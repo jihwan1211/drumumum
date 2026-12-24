@@ -54,7 +54,6 @@ test("목록 오류는 경계가 처리하고 추가 조회 오류는 기존 목
   const root = createRoot(container);
   const list = createElement(CatalogListController, {
     query: "",
-    level: "",
     bookmarkIds: [],
     onToggleBookmark: () => {},
     onOpenMetronome: () => {},

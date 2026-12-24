@@ -3,7 +3,6 @@ import { arrangement, difficulty, score } from "./index";
 export const id = z.string().regex(/^[a-zA-Z0-9_-]{1,96}$/);
 export const listQuery = z.strictObject({
   q: z.string().trim().max(100).optional(),
-  difficulty: difficulty.optional(),
   cursor: id.optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });

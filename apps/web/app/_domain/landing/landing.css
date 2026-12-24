@@ -78,7 +78,6 @@
   .row,
   .tags,
   form,
-  #filters,
   .tempo,
   .beats {
     display: flex;
@@ -182,6 +181,7 @@
   .row {
     justify-content: space-between;
     gap: 14px;
+    margin-bottom: 25px;
   }
   h2,
   .row h1 {
@@ -195,21 +195,12 @@
     flex: none;
     font-size: 14px;
   }
-  #filters {
-    margin: 23px 0 25px;
-    gap: 9px;
-  }
-  #filters button,
   .tempo button {
     background: #f3f5f8;
     border-radius: 40px;
     padding: 10px 21px;
     font-size: 15px;
     color: #4e5968;
-  }
-  #filters button[aria-pressed="true"] {
-    background: var(--blue);
-    color: white;
   }
   #cards {
     display: grid;
@@ -399,14 +390,8 @@
     .row h1 {
       font-size: 23px;
     }
-    #filters {
-      gap: 6px;
-      margin: 18px 0;
-    }
-    #filters button {
-      font-size: 14px;
-      padding: 9px 0;
-      width: 58px;
+    .row {
+      margin-bottom: 18px;
     }
     #cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -440,7 +425,7 @@
   gap: 5px;
   flex-wrap: wrap;
 }
-.landing .meta a:is(:hover, [aria-current="true"]) {
+.landing .meta a:hover {
   background: var(--blue);
   color: white;
 }

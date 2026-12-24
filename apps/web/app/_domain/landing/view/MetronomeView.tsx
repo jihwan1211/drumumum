@@ -54,11 +54,7 @@ export default function MetronomeView({
         />
       )}
       <h2 id="name">{track?.title ?? "메트로놈"}</h2>
-      <p>
-        {track
-          ? `${track.artist} · ${track.level}`
-          : "원하는 속도로 박자를 맞춰 보세요."}
-      </p>
+      <p>{track?.artist ?? "원하는 속도로 박자를 맞춰 보세요."}</p>
       <div className="beats" aria-hidden="true">
         {[0, 1, 2, 3].map((n) => (
           <i key={n} className={beat === n ? "on" : ""} />

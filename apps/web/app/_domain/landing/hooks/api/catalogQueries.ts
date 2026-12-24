@@ -1,4 +1,3 @@
-import type { Difficulty } from "@drumrumrum/contracts";
 import { catalog } from "@drumrumrum/contracts/api";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import type { CatalogSong } from "@/_domain/landing/types";
@@ -9,10 +8,10 @@ const readPage = (filters: Record<string, string>, signal: AbortSignal) => {
   return readCatalog(`?${new URLSearchParams(used)}`, catalog, signal);
 };
 
-export const catalogPages = (query: string, level: Difficulty | "") =>
+export const catalogPages = (query: string) =>
   infiniteQueryOptions({
-    queryKey: ["songs", "pages", { query, level }],
-    queryFn: ({ pageParam, signal }) => readPage({ q: query, difficulty: level, cursor: pageParam }, signal),
+    queryKey: ["songs", "pages", { query }],
+    queryFn: ({ pageParam, signal }) => readPage({ q: query, cursor: pageParam }, signal),
     initialPageParam: "",
     getNextPageParam: (page) => page.nextCursor,
     select: (data) => data.pages.flatMap((page) => page.items),

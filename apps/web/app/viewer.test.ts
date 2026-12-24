@@ -6,7 +6,6 @@ import { createRoot } from "react-dom/client";
 import HelpView from "@/_components/HelpView";
 import StaffView from "@/_components/StaffView";
 import ToolbarView from "@/_components/ToolbarView";
-import { searchTracks } from "@/_domain/landing/catalog";
 import { useBarLoop } from "@/_hooks/useBarLoop";
 import { usePlayback } from "@/_hooks/usePlayback";
 import { formatTime } from "@/_utils/formatTime";
@@ -314,14 +313,6 @@ test("전체 반복 복귀 설정은 구간 종료와 범위 밖 이동에 동�
   act(() => loop.cycle());
   assert.deepEqual({ ...loop.selection }, { mode: "off" });
   act(() => root.unmount());
-});
-
-test("악보 검색은 공백과 대소문자를 무시하고 난이도와 저장 목록을 적용해요", () => {
-  const [song] = searchTracks("day 6", "중급");
-  assert.equal(song.artist, "DAY6");
-  assert.deepEqual(searchTracks("day6", "초급"), []);
-  assert.deepEqual(searchTracks("한 페이지", "전체", [song.title]), [song]);
-  assert.deepEqual(searchTracks("day6", "중급", []), []);
 });
 
 import ScoreRowView from "@/_components/ScoreRowView";
