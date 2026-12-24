@@ -14,7 +14,7 @@ from arranger import contours, tie_break_hands
 from detection import downbeat, tempo
 
 import levels
-from fusion import confirm, decode, recover, score, screen, widen
+from fusion import confirm, decode, recover, rename, score, screen, widen
 from transcribe import (
     CACHE_FILES,
     REPO,
@@ -196,6 +196,21 @@ class Rides(unittest.TestCase):
         for wide in (few, groove, []):
             with self.subTest(notes=len(wide)):
                 self.assertEqual(recover([], wide, 120), [])
+
+    def test_dull_hats_become_rides_only_in_a_passage_that_goes_on_between_drums(self):
+        def renamed(count, treble=0.01, drums=()):
+            p, bands = np.zeros((400, 61)), np.full((2400, 20), 0.01)
+            p[:, 42 - 27], p[:, 51 - 27] = 0.8, 0.4
+            bands[:, 7], bands[:, 8] = 0.05, treble
+            hats = [(i / 4, 42, 90, 0.8) for i in range(count)]
+            kicks = [(i / 4, 36, 90, 0.9) for i in drums]
+            return Counter(n[1] for n in rename(sorted(hats + kicks), p, bands, 120))
+
+        self.assertEqual(renamed(8), {51: 8})
+        self.assertEqual(renamed(8, drums=(0, 1, 2, 3, 5, 6, 7)), {51: 8, 36: 7})
+        self.assertEqual(renamed(3), {42: 3})
+        self.assertEqual(renamed(8, treble=0.2), {42: 8})
+        self.assertEqual(renamed(8, drums=range(8)), {42: 8, 36: 8})
 
     def test_every_level_keeps_the_ride_passage_and_the_hat_passage(self):
         """Four bars at 120 BPM. Eighths on the ride for two bars, then on the hi-hat."""
