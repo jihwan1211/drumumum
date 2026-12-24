@@ -18,7 +18,7 @@ try {
     songId: "demo",
     title: "한 페이지가 될 수 있게",
     artist: "DAY6",
-    bpm: 172,
+    bpm: 125.0875,
     difficulties: ["beginner", "middle", "advanced"],
   };
   await page.route("**/api/v1/songs**", (route) => {
@@ -65,7 +65,9 @@ try {
   await page.getByRole("heading", { name: "내 악보함" }).waitFor();
   await page.locator(".song").waitFor();
   assert.equal(await page.locator(".song").count(), 1);
+  assert.match(await page.locator(".song-tempo").innerText(), /125\.1 BPM/);
   await page.locator(".song-tempo").click();
+  assert.equal(await page.locator("#value").innerText(), "125.1 BPM");
   await page.getByRole("button", { name: "메트로놈 시작" }).click();
   await page.locator(".beats .on").waitFor();
   await page.keyboard.press("Escape");
@@ -81,6 +83,19 @@ try {
   assert.equal(await page.locator(".wide .measure").count(), 5);
   assert.equal(await page.locator(".compact .measure").count(), 5);
   assert.equal(await page.locator(".staff:empty").count(), 0);
+  const tempo = page.getByRole("spinbutton", { name: "연습 BPM" });
+  assert.match(await page.locator(".heading strong").innerText(), /= 125\.1$/);
+  assert.equal(await tempo.inputValue(), "125.1");
+  assert.ok(
+    await tempo.evaluate(
+      (el: HTMLInputElement) =>
+        el.validity.valid && el.scrollWidth <= el.clientWidth,
+    ),
+  );
+  await tempo.press("ArrowUp");
+  assert.equal(await tempo.inputValue(), "126.1");
+  await page.getByTitle("원곡 템포로 복원 (125.1 BPM)").click();
+  assert.equal(await tempo.inputValue(), "125.1");
   await page.unroute("**/api/v1/songs**");
   await page.getByRole("link", { name: "악보 뷰어" }).click();
   await page.getByRole("heading", { name: "Midnight Drive" }).waitFor();
@@ -109,7 +124,6 @@ try {
       .press(key);
     assert.equal(Number(await position.inputValue()), bar - 1);
   }
-  const tempo = page.getByRole("spinbutton", { name: "연습 BPM" });
   assert.equal(await tempo.inputValue(), "104");
   await tempo.fill("80");
   await tempo.press("Enter");

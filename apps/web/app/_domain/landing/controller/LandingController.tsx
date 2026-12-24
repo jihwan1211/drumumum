@@ -4,6 +4,7 @@ import { Bookmark, Timer } from "lucide-react";
 import { useRef, useState } from "react";
 import NavigationView from "../../../_components/NavigationView";
 import { gradeLabel } from "../../../_utils/catalogApi";
+import { roundBpm } from "../../../_utils/roundBpm";
 import { coverPosition } from "../catalog";
 import { useCatalog } from "../hooks/api/useCatalog";
 import { useBookmarks } from "../hooks/useBookmarks";
@@ -126,7 +127,7 @@ export default function LandingController() {
                       }
                     >
                       <Timer size={16} />
-                      {track.bpm} BPM
+                      {roundBpm(track.bpm)} BPM
                     </button>
                     <button
                       type="button"

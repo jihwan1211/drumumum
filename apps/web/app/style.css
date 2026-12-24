@@ -314,7 +314,7 @@ input[type="range"]::-webkit-slider-thumb {
 }
 .tempo input {
   appearance: textfield;
-  width: 36px;
+  width: 46px;
   padding: 4px 0;
   background: transparent;
   border: 0;

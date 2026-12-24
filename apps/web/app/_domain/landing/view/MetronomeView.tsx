@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useAudioPlayback } from "../../../_hooks/useAudioPlayback";
+import { roundBpm } from "../../../_utils/roundBpm";
 import { BEATS_PER_BAR } from "../../../constants";
 import { coverPosition } from "../catalog";
 import type { Track } from "../types";
@@ -68,16 +69,16 @@ export default function MetronomeView({
           type="button"
           disabled={bpm <= 40}
           aria-label="1 BPM 낮추기"
-          onClick={() => setBpm(bpm - 1)}
+          onClick={() => setBpm(Math.max(40, bpm - 1))}
         >
           −
         </button>
-        <strong id="value">{bpm} BPM</strong>
+        <strong id="value">{roundBpm(bpm)} BPM</strong>
         <button
           type="button"
           disabled={bpm >= 240}
           aria-label="1 BPM 높이기"
-          onClick={() => setBpm(bpm + 1)}
+          onClick={() => setBpm(Math.min(240, bpm + 1))}
         >
           +
         </button>
