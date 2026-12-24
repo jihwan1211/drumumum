@@ -65,6 +65,23 @@ def screen(notes, bands):
     return sorted(kept)
 
 
+def widen(notes):
+    """Undo the flattened dynamics of snares and toms, with a clear stroke at 100.
+
+    A labelled ghost note is about 12 dB softer than a plain snare. The model gives it
+    30 velocity steps less, which the app plays only 4 dB softer.
+    """
+    clear = {
+        family: np.percentile([n[2] for n in notes if FAMILY[CODES[n[1]]] == family] or [0], 75)
+        for family in "ST"
+    }
+    for t, key, v, p in notes:
+        family = FAMILY[CODES[key]]
+        if family in clear:
+            v = int(np.clip(round(100 + 2 * (v - clear[family])), 1, 125))
+        yield t, key, v, p
+
+
 def confirm(notes, heard):
     """Keep a note that is likely enough given whether the detector heard its family."""
     times = {

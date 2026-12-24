@@ -12,7 +12,7 @@ from arranger import contours, tie_break_hands
 from detection import downbeat, tempo
 
 import levels
-from fusion import confirm, decode, score, screen
+from fusion import confirm, decode, score, screen, widen
 from transcribe import (
     CACHE_FILES,
     REPO,
@@ -99,6 +99,14 @@ class Timing(unittest.TestCase):
         self.assertEqual(list(confirm([quiet], [])), [])
         self.assertEqual(list(confirm([quiet], [(300, "O", 2)])), [quiet])
         self.assertEqual(list(confirm([quiet], [(330, "H", 2)])), [])
+
+    def test_soft_snares_become_ghost_level_and_kicks_keep_their_velocity(self):
+        notes = [(0.5 * i, 38, 98, 0.9) for i in range(8)]
+        notes += [(4.0, 38, 68, 0.6), (4.5, 36, 70, 0.9)]
+        velocities = [v for _, _, v, _ in widen(notes)]
+        self.assertEqual(velocities[:8], [100] * 8)
+        self.assertLessEqual(velocities[8], 48)
+        self.assertEqual(velocities[9], 70)
 
     def test_slots_keep_the_likeliest_hit_of_each_family(self):
         notes = [(1.93, 38, 80, 0.9), (1.99, 46, 70, 0.6), (2.02, 42, 60, 0.8), (2.0, 36, 90, 1)]
