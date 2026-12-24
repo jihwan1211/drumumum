@@ -1,21 +1,19 @@
-import { Search } from "lucide-react";
-import { useRef } from "react";
-
 const waves = Array.from(
   { length: 34 },
   (_, n) =>
     `M-20 ${180 + n * 5} C240 ${200 - n * 4} 328 ${495 + n * 2} 722 ${390 - n * 1.4} S1190 ${110 + n * 7} 1460 ${174 + n * 3}`,
 );
 export default function SearchView({
-  query,
+  text,
   tags,
-  onSearch,
+  onChangeText,
+  onSubmit,
 }: {
-  query: string;
+  text: string;
   tags: string[];
-  onSearch: (value: string) => void;
+  onChangeText: (text: string) => void;
+  onSubmit: (text: string) => void;
 }) {
-  const input = useRef<HTMLInputElement>(null);
   return (
     <section className="hero">
       <svg
@@ -42,12 +40,12 @@ export default function SearchView({
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            onSearch(input.current?.value ?? "");
+            onSubmit(text);
           }}
         >
           <input
-            ref={input}
-            defaultValue={query}
+            value={text}
+            onChange={(event) => onChangeText(event.target.value)}
             type="search"
             maxLength={100}
             id="query"
@@ -55,22 +53,12 @@ export default function SearchView({
             aria-label="곡 제목이나 아티스트"
             autoComplete="off"
           />
-          <button type="submit" aria-label="검색">
-            <Search />
-          </button>
         </form>
       </search>
       <div className="tags">
         {tags.length > 0 && "추천 검색어"}
         {Array.from(new Set(tags)).map((tag) => (
-          <button
-            type="button"
-            key={tag}
-            onClick={() => {
-              if (input.current) input.current.value = tag;
-              onSearch(tag);
-            }}
-          >
+          <button type="button" key={tag} onClick={() => onSubmit(tag)}>
             {tag}
           </button>
         ))}

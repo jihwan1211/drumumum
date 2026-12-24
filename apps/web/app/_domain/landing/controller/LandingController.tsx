@@ -5,18 +5,19 @@ import NavigationView from "@/_components/NavigationView";
 import CatalogListController from "@/_domain/landing/controller/CatalogListController";
 import { useCatalogPreview } from "@/_domain/landing/hooks/api/useCatalogPreview";
 import { useBookmarks } from "@/_domain/landing/hooks/useBookmarks";
+import { useSearch } from "@/_domain/landing/hooks/useSearch";
 import type { Track } from "@/_domain/landing/types";
 import CatalogBoundaryView from "@/_domain/landing/view/CatalogBoundaryView";
 import MetronomeView from "@/_domain/landing/view/MetronomeView";
 import SearchView from "@/_domain/landing/view/SearchView";
 export default function LandingController() {
-  const [query, setQuery] = useState("");
+  const { text, setText, query } = useSearch();
   const [player, setPlayer] = useState<Track | null | undefined>();
   const { tags, completeCatalog } = useCatalogPreview();
   const { ids, toggle } = useBookmarks(completeCatalog);
   const library = useRef<HTMLElement>(null);
   const show = (value = "") => {
-    setQuery(value.trim());
+    setText(value);
     library.current?.scrollIntoView({ behavior: "smooth" });
   };
   return (
@@ -29,7 +30,12 @@ export default function LandingController() {
       </NavigationView>
       <div className="landing">
         <main>
-          <SearchView query={query} tags={tags} key={query} onSearch={show} />
+          <SearchView
+            text={text}
+            tags={tags}
+            onChangeText={setText}
+            onSubmit={show}
+          />
           <section className="wrap library" ref={library}>
             <div className="row">
               <h2 aria-live="polite">
@@ -41,7 +47,7 @@ export default function LandingController() {
                 </button>
               )}
             </div>
-            <CatalogBoundaryView key={query}>
+            <CatalogBoundaryView resetKey={query}>
               <CatalogListController
                 query={query}
                 bookmarkIds={ids}

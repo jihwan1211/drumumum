@@ -72,7 +72,7 @@ try {
     await page.locator(`.song[href*="id=${id}&"]`).waitFor();
     if (id === "horizon") await page.screenshot({ path: ".next/landing3.png" });
     await page.getByRole("searchbox").fill(title.replaceAll(" ", ""));
-    await page.getByRole("searchbox").press("Enter");
+    await page.getByRole("heading", { name: "검색 결과" }).waitFor();
     const link = page.locator(
       `.meta a[href="/score?id=${id}&difficulty=beginner"]`,
     );

@@ -120,7 +120,7 @@
     background: white;
     width: min(630px, 90%);
     margin: auto;
-    padding: 9px 10px 9px 26px;
+    padding: 9px 26px;
     border-radius: 21px;
     box-shadow:
       0 10px 30px #355d9d14,
@@ -132,33 +132,25 @@
   #query {
     width: 100%;
     min-width: 0;
+    height: 50px;
     outline: none;
     font-size: 18px;
+  }
+  #query::-webkit-search-cancel-button {
+    margin-left: 16px;
+    cursor: pointer;
   }
   #query::placeholder {
     color: #8995a6;
   }
-  form button,
   #play {
     background: var(--blue);
     color: white;
     border-radius: 14px;
   }
-  form button {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 50px;
-    height: 50px;
-  }
-  form button:hover,
   #play:hover {
     background: #1266db;
     color: white;
-  }
-  form button svg {
-    width: 25px;
-    height: 25px;
   }
   .tags {
     justify-content: center;
@@ -369,14 +361,11 @@
       margin: 16px 0 25px;
     }
     form {
-      padding: 7px 7px 7px 15px;
+      padding: 7px 18px;
       border-radius: 17px;
     }
-    form button {
-      width: 43px;
-      height: 43px;
-    }
     #query {
+      height: 43px;
       font-size: 15px;
     }
     .tags {

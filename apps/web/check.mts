@@ -66,9 +66,12 @@ try {
     return route.fulfill({ json: { items: [demo], nextCursor: null } });
   });
   await page.goto("http://127.0.0.1:3147", { waitUntil: "networkidle" });
-  await page.getByRole("searchbox").fill("day6");
-  await page.getByRole("searchbox").press("Enter");
-  await page.getByRole("heading", { name: "검색 결과" }).waitFor();
+  const search = page.getByRole("searchbox");
+  await search.pressSequentially("day6");
+  await page.getByRole("heading", { name: "‘day6’ 검색 결과" }).waitFor();
+  assert.ok(await search.evaluate((el) => el === document.activeElement));
+  await search.clear();
+  await page.getByRole("heading", { name: "전체 악보" }).waitFor();
   await page.locator('.meta a[href*="difficulty=beginner"]').waitFor();
   await page.locator(".mark").first().click();
   await page.getByRole("link", { name: "내 악보함" }).click();

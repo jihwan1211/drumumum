@@ -3,27 +3,30 @@ import QueryErrorBoundary from "@/_components/QueryErrorBoundary";
 import CatalogErrorView from "@/_domain/landing/view/CatalogErrorView";
 import CatalogLoadingView from "@/_domain/landing/view/CatalogLoadingView";
 export default function CatalogBoundaryView({
+  resetKey,
   children,
 }: {
+  resetKey?: string;
   children: ReactNode;
 }) {
   return (
-    <QueryErrorBoundary
-      renderError={(_error, onRetry) => (
+    <Suspense
+      fallback={
         <div id="cards">
-          <CatalogErrorView onRetry={onRetry} />
+          <CatalogLoadingView />
         </div>
-      )}
+      }
     >
-      <Suspense
-        fallback={
+      <QueryErrorBoundary
+        key={resetKey}
+        renderError={(_error, onRetry) => (
           <div id="cards">
-            <CatalogLoadingView />
+            <CatalogErrorView onRetry={onRetry} />
           </div>
-        }
+        )}
       >
         {children}
-      </Suspense>
-    </QueryErrorBoundary>
+      </QueryErrorBoundary>
+    </Suspense>
   );
 }
