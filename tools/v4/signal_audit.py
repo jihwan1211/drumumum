@@ -10,11 +10,13 @@ import numpy as np
 from scipy.ndimage import percentile_filter
 from scipy.signal import find_peaks
 
+from bar_grid import BarGrid
+
 
 def evidence(song: dict, folder: Path):
     """Use the advanced V3 grid as the common time base for all grades."""
-    t0 = song["audioOffsetSec"]
-    dt = 15 / song["bpm"]
+    slots = BarGrid.of(song)
+    dt = slots.step
     n = len(song["barStartSec"]) * 16
     old = [{} for _ in range(n)]
     for hit in song["events"]:
@@ -36,7 +38,7 @@ def evidence(song: dict, folder: Path):
         q = scores[:, ids].max(axis=1)
         for i in find_peaks(q, height=cutoff, distance=2)[0]:
             t = i / 50
-            step = (t - t0) / dt
+            step = slots.slot(t)
             if i < 4 or i >= len(q) - 7 or not (0 <= step < n - 0.5):
                 continue
             key = ids[scores[i, ids].argmax()]
@@ -104,7 +106,7 @@ def evidence(song: dict, folder: Path):
         at = h / 300
         if abs(at - t) > 0.025:
             continue
-        p = (at - t0) / dt
+        p = slots.slot(at)
         peak = np.sqrt(intensity / drum99)
         conf = (
             0.58 * q

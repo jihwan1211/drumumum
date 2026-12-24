@@ -3,6 +3,8 @@
 import numpy as np
 from scipy.signal import find_peaks
 
+from bar_grid import BarGrid
+
 CODES = {
     36: "K",
     **dict.fromkeys((37, 38, 39, 40), "S"),
@@ -165,16 +167,20 @@ def recover(notes, wide, bpm):
     return sorted(notes + found)
 
 
-def score(notes, bpm, offset, duration, title, artist):
-    """Place notes on the 16th grid, keeping the likeliest one per family and slot."""
-    step = 15 / bpm
-    bars = int(np.ceil((duration - offset) / (16 * step)))
+def score(notes, bpm, offset, duration, title, artist, lengths=()):
+    """Place notes on the 16th grid, keeping the likeliest one per family and slot.
+
+    `lengths` holds the 16ths of the first bars. The rest are whole 4/4 bars.
+    """
+    rest = (duration - offset) / (15 / bpm) - sum(lengths)
+    grid = BarGrid(bpm, offset, [*lengths, *[16] * int(np.ceil(rest / 16))])
+    bars = len(grid.lengths)
     slots = {}
     for note in notes:
         t, key, _, p = note
-        i = round((t - offset) / step)
+        i = round(grid.slot(t))
         at = i, FAMILY[CODES[key]]
-        if 0 <= i < 16 * bars and offset + i * step <= duration:
+        if 0 <= i < 16 * bars and grid.holds(i) and grid.seconds(i) <= duration:
             slots[at] = max(note, slots.get(at, note), key=lambda n: n[3])
     # The model often hears one ride stroke as a hi-hat too, and rates the hi-hat higher.
     for i, family in list(slots):
@@ -188,6 +194,7 @@ def score(notes, bpm, offset, duration, title, artist):
             del slots[i, "S"]
     if not slots:
         raise ValueError("No drum events on the estimated grid")
+    short = [{"bar": i + 1, "beats": int(n) // 4} for i, n in enumerate(grid.lengths) if n < 16]
     return {
         "title": title,
         "artist": artist,
@@ -197,7 +204,8 @@ def score(notes, bpm, offset, duration, title, artist):
         "timeSignature": [4, 4],
         "audioOffsetSec": round(offset, 6),
         "durationSec": duration,
-        "barStartSec": [round(offset + i * 16 * step, 6) for i in range(bars)],
+        "barStartSec": [grid.written(16 * i) for i in range(bars)],
+        **({"shortBars": short} if short else {}),
         "instruments": INSTRUMENTS,
         "events": [
             {
@@ -209,7 +217,7 @@ def score(notes, bpm, offset, duration, title, artist):
                 "velocity": velocity,
                 "confidence": round(p, 5),
                 "timeSec": t,
-                "gridSec": round(offset + i * step, 5),
+                "gridSec": round(float(grid.seconds(i)), 5),
             }
             for (i, _), (t, key, velocity, p) in sorted(slots.items())
         ],
