@@ -13,6 +13,7 @@ function checksum(song: Score, a: Score["arrangements"][number]) {
     bpm,
     parts,
     barCount,
+    shortBars,
     timeSignature,
     schemaVersion,
   } = song;
@@ -25,6 +26,7 @@ function checksum(song: Score, a: Score["arrangements"][number]) {
       bpm,
       parts,
       barCount,
+      shortBars,
       timeSignature,
       schemaVersion,
       a,
@@ -42,6 +44,7 @@ export async function register(db: D1Database, input: Score) {
     bpm,
     parts,
     barCount,
+    shortBars,
     schemaVersion,
   } = song;
   const key = randomUUID();
@@ -59,7 +62,7 @@ export async function register(db: D1Database, input: Score) {
       .bind(songId, title, artist, normalizeSearch(`${title} ${artist}`)),
     db
       .prepare(
-        "INSERT INTO song_revisions(id,song_id,revision,schema_version,bpm,time_signature,bar_count,parts,engine_version,created_at) VALUES(?,?,?,?,?,'4/4',?,?,?,?)",
+        "INSERT INTO song_revisions(id,song_id,revision,schema_version,bpm,time_signature,bar_count,parts,short_bars,engine_version,created_at) VALUES(?,?,?,?,?,'4/4',?,?,?,?,?)",
       )
       .bind(
         key,
@@ -69,6 +72,7 @@ export async function register(db: D1Database, input: Score) {
         bpm,
         barCount,
         JSON.stringify(parts),
+        shortBars ? JSON.stringify(shortBars) : null,
         schemaVersion === 2 ? "v4" : "v3",
         Date.now(),
       ),
@@ -93,7 +97,7 @@ export async function register(db: D1Database, input: Score) {
 async function verify(db: D1Database, songId: string, revision: number) {
   const row = await db
     .prepare(
-      `SELECT s.title,s.artist,r.id,r.bpm,r.schema_version,r.bar_count,r.parts FROM song_revisions r JOIN songs s ON s.id=r.song_id WHERE s.id=? AND r.revision=?`,
+      `SELECT s.title,s.artist,r.id,r.bpm,r.schema_version,r.bar_count,r.parts,r.short_bars FROM song_revisions r JOIN songs s ON s.id=r.song_id WHERE s.id=? AND r.revision=?`,
     )
     .bind(songId, revision)
     .first();
@@ -114,6 +118,9 @@ async function verify(db: D1Database, songId: string, revision: number) {
     timeSignature: [4, 4],
     barCount: row.bar_count,
     parts: JSON.parse(String(row.parts)),
+    ...(row.short_bars !== null && {
+      shortBars: JSON.parse(String(row.short_bars)),
+    }),
     arrangements: results.map((a) => ({
       difficulty: a.difficulty,
       arrangementType: a.arrangement_type,

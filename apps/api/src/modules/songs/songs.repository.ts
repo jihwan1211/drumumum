@@ -5,7 +5,12 @@ export interface SongsRepository {
   ): Promise<
     Omit<
       SongDetail,
-      "revision" | "barCount" | "parts" | "timeSignature" | "schemaVersion"
+      | "revision"
+      | "barCount"
+      | "parts"
+      | "shortBars"
+      | "timeSignature"
+      | "schemaVersion"
     >[]
   >;
   current(id: string): Promise<SongDetail | undefined>;

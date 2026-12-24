@@ -196,6 +196,36 @@ it("V4의 32분음표 및 구절 표현을 공개 타격으로 변환한다", ()
   ]);
 });
 
+it("짧은 마디 다음 마디의 시작 시간을 앞당기고 그 길이를 공개 악보에 남긴다", () => {
+  const files = expressiveFixture().map((file) => {
+    const [ghost, kick, accent] = file.events;
+    const empty = ["", "", "", ""];
+    return {
+      ...file,
+      durationSec: 5,
+      barStartSec: [0.5, 1.5, 3.5],
+      shortBars: [{ bar: 1, beats: 2 }],
+      levels: file.levels.map(({ bars }) => ({
+        bars: [bars[0], [" K  ", "", "", ""], empty],
+      })),
+      events: [
+        ghost,
+        kick,
+        accent,
+        { ...kick, bar: 2, timeSec: 1.625, gridSec: 1.625 },
+      ],
+    };
+  });
+  const result = convertV4("sample", 1, files);
+  expect(result.shortBars).toEqual([{ bar: 1, beats: 2 }]);
+  expect(result.arrangements[0].events.at(-1)).toMatchObject({
+    bar: 2,
+    step: 1,
+  });
+  const steady = files.map(({ shortBars, ...file }) => file);
+  expect(() => convertV4("sample", 1, steady)).toThrow("2마디 시작 시간");
+});
+
 it("세대가 섞인 세트 또는 다른 변환기로의 조용한 다운그레이드를 거부한다", () => {
   expect(() => convertV3("sample", 1, expressiveFixture())).toThrow();
   const mixed = [fixture()[0], ...expressiveFixture().slice(1)];

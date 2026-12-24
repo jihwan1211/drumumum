@@ -138,6 +138,16 @@ it("등록, 발행, 교체, 회수, 복구와 원자적 감사 이력을 검증�
       .first("n"),
   ).toBe(4);
 }, 30000);
+it("짧은 마디가 있는 곡에만 그 길이를 응답한다", async () => {
+  const db = proxy.env.DB;
+  const shortBars = [{ bar: 1, beats: 2 }];
+  await register(db, { ...fixture("short"), schemaVersion: 2, shortBars });
+  await register(db, fixture("steady"));
+  for (const id of ["short", "steady"])
+    await publish(db, id, "publish", 1, null, "publish");
+  expect(detail.parse(await request("/short")).shortBars).toEqual(shortBars);
+  expect(await request("/steady")).not.toHaveProperty("shortBars");
+}, 30000);
 it("검색, 필터, 페이지 이동과 잘못된 요청을 처리한다", async () => {
   const db = proxy.env.DB;
   for (const id of ["search1", "search2"]) {

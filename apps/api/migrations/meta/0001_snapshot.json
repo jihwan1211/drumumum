@@ -1,0 +1,374 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "f04aec06-0938-462a-83e2-88986a9b88d8",
+  "prevId": "ceda3844-9996-4213-8abb-64043d41ec06",
+  "tables": {
+    "arrangements": {
+      "name": "arrangements",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revision_id": {
+          "name": "revision_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "arrangement_type": {
+          "name": "arrangement_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "difficulty": {
+          "name": "difficulty",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "events_json": {
+          "name": "events_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "checksum": {
+          "name": "checksum",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "arrangements_revision_id_arrangement_type_difficulty_unique": {
+          "name": "arrangements_revision_id_arrangement_type_difficulty_unique",
+          "columns": ["revision_id", "arrangement_type", "difficulty"],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "arrangements_revision_id_song_revisions_id_fk": {
+          "name": "arrangements_revision_id_song_revisions_id_fk",
+          "tableFrom": "arrangements",
+          "tableTo": "song_revisions",
+          "columnsFrom": ["revision_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "solo": {
+          "name": "solo",
+          "value": "\"arrangements\".\"arrangement_type\"='solo-kit'"
+        },
+        "difficulty": {
+          "name": "difficulty",
+          "value": "\"arrangements\".\"difficulty\" in ('beginner','middle','advanced')"
+        },
+        "events_array": {
+          "name": "events_array",
+          "value": "json_type(\"arrangements\".\"events_json\")='array' and json_array_length(\"arrangements\".\"events_json\")>0"
+        }
+      }
+    },
+    "publication_log": {
+      "name": "publication_log",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "song_id": {
+          "name": "song_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "previous_revision_id": {
+          "name": "previous_revision_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "next_revision_id": {
+          "name": "next_revision_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "publication_history": {
+          "name": "publication_history",
+          "columns": ["song_id", "created_at"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "publication_log_song_id_songs_id_fk": {
+          "name": "publication_log_song_id_songs_id_fk",
+          "tableFrom": "publication_log",
+          "tableTo": "songs",
+          "columnsFrom": ["song_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "publication_action": {
+          "name": "publication_action",
+          "value": "\"publication_log\".\"action\" in ('publish','withdraw','restore')"
+        }
+      }
+    },
+    "song_revisions": {
+      "name": "song_revisions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "song_id": {
+          "name": "song_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "schema_version": {
+          "name": "schema_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bpm": {
+          "name": "bpm",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "time_signature": {
+          "name": "time_signature",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bar_count": {
+          "name": "bar_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "parts": {
+          "name": "parts",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "short_bars": {
+          "name": "short_bars",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "engine_version": {
+          "name": "engine_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "song_revisions_song_id_revision_unique": {
+          "name": "song_revisions_song_id_revision_unique",
+          "columns": ["song_id", "revision"],
+          "isUnique": true
+        },
+        "song_revisions_song_id_id_unique": {
+          "name": "song_revisions_song_id_id_unique",
+          "columns": ["song_id", "id"],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "song_revisions_song_id_songs_id_fk": {
+          "name": "song_revisions_song_id_songs_id_fk",
+          "tableFrom": "song_revisions",
+          "tableTo": "songs",
+          "columnsFrom": ["song_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "valid_revision": {
+          "name": "valid_revision",
+          "value": "\"song_revisions\".\"revision\">0 and \"song_revisions\".\"schema_version\">0 and \"song_revisions\".\"bpm\">0 and \"song_revisions\".\"bar_count\">0 and \"song_revisions\".\"time_signature\"='4/4'"
+        },
+        "parts_per_row": {
+          "name": "parts_per_row",
+          "value": "json_type(\"song_revisions\".\"parts\")='array' and json_array_length(\"song_revisions\".\"parts\")=(\"song_revisions\".\"bar_count\"+3)/4"
+        }
+      }
+    },
+    "songs": {
+      "name": "songs",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "artist": {
+          "name": "artist",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "search_key": {
+          "name": "search_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "published_revision_id": {
+          "name": "published_revision_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "songs_public": {
+          "name": "songs_public",
+          "columns": ["published_at", "id"],
+          "isUnique": false
+        },
+        "songs_search": {
+          "name": "songs_search",
+          "columns": ["search_key"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "songs_id_published_revision_id_song_revisions_song_id_id_fk": {
+          "name": "songs_id_published_revision_id_song_revisions_song_id_id_fk",
+          "tableFrom": "songs",
+          "tableTo": "song_revisions",
+          "columnsFrom": ["id", "published_revision_id"],
+          "columnsTo": ["song_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "publication_pair": {
+          "name": "publication_pair",
+          "value": "(\"songs\".\"published_at\" is null) = (\"songs\".\"published_revision_id\" is null)"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

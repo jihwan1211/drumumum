@@ -12,7 +12,7 @@ it("빈 DB에서 마이그레이션 후 공개 버전의 소속과 편곡 유일
       db.exec(readFileSync(`migrations/${file}`, "utf8"));
     }
     db.exec(`INSERT INTO songs(id,title,artist,search_key) VALUES ('a','A','X','ax'),('b','B','X','bx');
- INSERT INTO song_revisions VALUES ('r','a',1,1,120,'4/4',1,'["A"]','v3',1);`);
+ INSERT INTO song_revisions(id,song_id,revision,schema_version,bpm,time_signature,bar_count,parts,engine_version,created_at) VALUES ('r','a',1,1,120,'4/4',1,'["A"]','v3',1);`);
     const insert = db.prepare(
       "INSERT INTO arrangements VALUES (?,'r','solo-kit',?,'[{}]','hash')",
     );

@@ -1,0 +1,1 @@
+ALTER TABLE `song_revisions` ADD `short_bars` text;

@@ -39,6 +39,12 @@ export const hit = z
     "악기와 MIDI 정보 불일치",
   );
 
+// A 4/4 song may slip in a bar of one to three beats.
+export const shortBar = z.strictObject({
+  bar: z.int().positive(),
+  beats: z.int().min(1).max(3),
+});
+
 function validPhrases(events: Hit[]) {
   const marked = events.filter((e) => e.dynamic);
   if (!marked.length) return true;
@@ -73,6 +79,7 @@ export const score = z
     timeSignature: z.tuple([z.literal(4), z.literal(4)]),
     barCount: z.int().positive(),
     parts: z.array(z.string().trim().min(1)),
+    shortBars: z.array(shortBar).min(1).optional(),
     arrangements: z.array(arrangement).length(3),
   })
   .refine(
@@ -102,8 +109,25 @@ export const score = z
     (s) =>
       s.arrangements.every((a) => a.events.every((e) => e.bar <= s.barCount)),
     "마디 범위 초과",
-  );
+  )
+  .refine(
+    ({ shortBars = [], barCount, schemaVersion }) =>
+      (schemaVersion === 2 || !shortBars.length) &&
+      shortBars.every(
+        ({ bar }, i) => bar <= barCount && bar > (shortBars[i - 1]?.bar ?? 0),
+      ),
+    "짧은 마디의 버전, 순서 또는 범위 오류",
+  )
+  .refine(({ shortBars = [], arrangements }) => {
+    const steps = new Map(shortBars.map((s) => [s.bar, s.beats * 4]));
+    return arrangements.every((a) =>
+      a.events.every(
+        (e) => (e.dynamic?.end ?? e.step) < (steps.get(e.bar) ?? 16),
+      ),
+    );
+  }, "짧은 마디 길이를 넘는 타격");
 
 export type Hit = z.infer<typeof hit>;
+export type ShortBar = z.infer<typeof shortBar>;
 export type Score = z.infer<typeof score>;
 export type Difficulty = z.infer<typeof difficulty>;

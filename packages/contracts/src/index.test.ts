@@ -37,6 +37,39 @@ it("라이드는 V4 악보에만 쓰고 크래시와 다른 MIDI 번호를 가�
   expect(score.safeParse(data).success).toBe(true);
   expect(score.safeParse({ ...data, schemaVersion: 1 }).success).toBe(false);
 });
+it("4/4 곡의 짧은 마디는 순서대로 적고 그 길이를 넘는 타격을 거부한다", () => {
+  const kick = { bar: 2, step: 7.5, code: "K", articulation: "K", note: 36 };
+  const data = (shortBars: unknown, event = {}, schemaVersion = 2) => ({
+    schemaVersion,
+    songId: "test",
+    revision: 1,
+    title: "Test",
+    artist: "A",
+    timeSignature: [4, 4],
+    bpm: 120,
+    barCount: 3,
+    parts: ["A"],
+    shortBars,
+    arrangements: ["beginner", "middle", "advanced"].map((difficulty) => ({
+      arrangementType: "solo-kit",
+      difficulty,
+      events: [{ ...kick, velocity: 80, ...event }],
+    })),
+  });
+  const half = { bar: 2, beats: 2 };
+  const valid = (...args: Parameters<typeof data>) =>
+    score.safeParse(data(...args)).success;
+  expect(valid([half])).toBe(true);
+  expect(valid(undefined)).toBe(true);
+  expect(valid([half], { step: 8 })).toBe(false);
+  expect(valid([half], { bar: 3, step: 8 })).toBe(true);
+  expect(valid([half, { bar: 1, beats: 1 }])).toBe(false);
+  expect(valid([half, half])).toBe(false);
+  expect(valid([{ bar: 4, beats: 2 }])).toBe(false);
+  expect(valid([{ bar: 2, beats: 4 }])).toBe(false);
+  expect(valid([])).toBe(false);
+  expect(valid([half], { step: 4 }, 1)).toBe(false);
+});
 it.each([
   { bar: 0 },
   { step: -1 },
