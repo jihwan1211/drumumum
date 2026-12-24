@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { difficulty } from "@drumrumrum/contracts";
-import { convertV3 } from "@drumrumrum/score-core";
+import { convertV3, convertV4 } from "@drumrumrum/score-core";
 import { getPlatformProxy } from "wrangler";
 import { z } from "zod";
 import type { Bindings } from "../common/http";
@@ -11,6 +11,7 @@ const revision = z.coerce.number().int().positive();
 const pointer = z.union([z.literal("none").transform(() => null), revision]);
 const args = z.union([
   z.tuple([z.literal("register"), z.string(), revision, z.string()]),
+  z.tuple([z.literal("register-v4"), z.string(), revision, z.string()]),
   z.tuple([
     z.enum(["publish", "restore"]),
     z.string(),
@@ -29,7 +30,7 @@ async function main() {
   const parsed = args.safeParse(process.argv.slice(2));
   if (!parsed.success)
     throw Error(
-      "register ID REV DIR | publish/restore ID REV EXPECTED REASON | withdraw ID EXPECTED REASON",
+      "register/register-v4 ID REV DIR | publish/restore ID REV EXPECTED REASON | withdraw ID EXPECTED REASON",
     );
   const [action, id, num, value, reason] = parsed.data;
   const proxy = await getPlatformProxy<Bindings>({
@@ -38,11 +39,12 @@ async function main() {
   });
   try {
     const db = proxy.env.DB;
-    if (action === "register") {
+    if (action === "register" || action === "register-v4") {
       const files = difficulty.options.map((grade) =>
         JSON.parse(readFileSync(join(value, grade, "song.json"), "utf8")),
       );
-      await register(db, convertV3(id, num, files));
+      const convert = action === "register-v4" ? convertV4 : convertV3;
+      await register(db, convert(id, num, files));
     } else if (action === "withdraw")
       await publish(db, id, action, null, num, value);
     else await publish(db, id, action, num, value, reason);

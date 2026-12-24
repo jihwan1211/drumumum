@@ -28,7 +28,7 @@ export const detail = summary.extend({
   barCount: score.shape.barCount,
   timeSignature: score.shape.timeSignature,
   parts: score.shape.parts,
-  schemaVersion: z.literal(1),
+  schemaVersion: score.shape.schemaVersion,
 });
 export const gradeResponse = arrangement.extend({
   songId: id,

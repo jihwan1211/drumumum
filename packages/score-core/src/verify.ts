@@ -2,48 +2,97 @@ import { deepStrictEqual, equal } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { difficulty, type Hit } from "@drumrumrum/contracts";
-import { convertV3 } from "./index";
+import { convertV3, convertV4 } from "./index";
 
-const root = process.argv[2];
-if (!root) throw Error("levels-v3 절대 경로를 지정하세요.");
-const baseline = {
-  horizon: [
-    [1117, 65],
-    [1101, 129],
-    [923, 156],
-  ],
-  "486": [
-    [1445, 33],
-    [1359, 70],
-    [1034, 86],
-  ],
-  oort: [
-    [1302, 18],
-    [1361, 84],
-    [1221, 148],
-  ],
-};
+const v4 = process.argv[2] === "--v4";
+const root = process.argv[v4 ? 3 : 2];
+if (!root) throw Error("채보 폴더 절대 경로를 지정하세요.");
+// V4 checks total hits, 32nd-note offsets, accents, ghost notes and hairpins.
+// V3 keeps its original total and sixteenth-note counts.
+const baseline = v4
+  ? {
+      horizon: [
+        [1101, 0, 3, 0, 1],
+        [1105, 0, 7, 5, 1],
+        [931, 2, 11, 8, 1],
+      ],
+      "486": [
+        [1455, 0, 5, 0, 0],
+        [1366, 0, 10, 7, 1],
+        [1042, 0, 18, 16, 1],
+      ],
+      oort: [
+        [1307, 0, 1, 0, 0],
+        [1363, 0, 2, 1, 0],
+        [1226, 4, 3, 1, 0],
+      ],
+    }
+  : {
+      horizon: [
+        [1117, 65],
+        [1101, 129],
+        [923, 156],
+      ],
+      "486": [
+        [1445, 33],
+        [1359, 70],
+        [1034, 86],
+      ],
+      oort: [
+        [1302, 18],
+        [1361, 84],
+        [1221, 148],
+      ],
+    };
 for (const [id, counts] of Object.entries(baseline)) {
   const files = difficulty.options.map((grade) =>
     JSON.parse(readFileSync(join(root, id, grade, "song.json"), "utf8")),
   );
-  const result = convertV3(id, 1, files);
+  const convert = v4 ? convertV4 : convertV3;
+  const result = convert(id, 1, files);
+  equal(result.schemaVersion, v4 ? 2 : 1);
   for (const [i, a] of result.arrangements.entries()) {
     equal(a.difficulty, difficulty.options[i]);
     deepStrictEqual(
-      [a.events.length, a.events.filter((e) => e.step % 2).length],
+      v4
+        ? [
+            a.events.length,
+            a.events.filter((e) => !Number.isInteger(e.step)).length,
+            a.events.filter((e) => e.accent).length,
+            a.events.filter((e) => e.ghost).length,
+            a.events.filter((e) => e.dynamic).length,
+          ]
+        : [a.events.length, a.events.filter((e) => e.step % 2).length],
       counts[i],
     );
-    const original = files[i].events.map(
-      ({ bar, step, code, articulation, note, velocity }: Hit) => ({
+    const original: Hit[] = files[i].events.map(
+      ({
         bar,
         step,
         code,
         articulation,
         note,
         velocity,
+        accent,
+        ghost,
+      }: Hit) => ({
+        bar,
+        step,
+        code,
+        articulation,
+        note,
+        velocity,
+        ...(accent && { accent }),
+        ...(ghost && { ghost }),
       }),
     );
+    if (v4) {
+      for (const { bar, start, end, kind } of files[i].dynamics) {
+        const anchor = original.find((e) => e.bar === bar && e.step === start);
+        if (!anchor) throw Error("강약선 시작 타격 누락");
+        anchor.dynamic = { end, kind };
+      }
+    }
     deepStrictEqual(a.events, original);
     console.log(id, a.difficulty, a.events.length, "hits OK");
   }

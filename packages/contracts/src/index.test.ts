@@ -16,7 +16,13 @@ it("사이드스틱의 스네어 표기와 MIDI 번호를 구분한다", () => {
 it.each([
   { bar: 0 },
   { step: -1 },
+  { step: 0.25 },
+  { step: 15.75 },
   { step: 16 },
+  { accent: true, ghost: true },
+  { dynamic: { kind: "crescendo", end: 15 } },
+  { dynamic: { kind: "crescendo", end: 16 } },
+  { dynamic: { kind: "diminuendo", end: 15.5, limb: "L" } },
   { velocity: 0 },
   { velocity: 128 },
   { limb: "R" },
@@ -42,6 +48,21 @@ it("내부 필드, 등급 중복 및 곡 범위 밖 이벤트를 거부한다", 
     })),
   };
   expect(score.parse(data)).toEqual(data);
+  const expressive = {
+    ...data,
+    arrangements: data.arrangements.map((a) => ({
+      ...a,
+      events: [
+        { ...sideStick, dynamic: { kind: "diminuendo", end: 15.5 } },
+        { ...sideStick, step: 15.5, velocity: 39, ghost: true },
+      ],
+    })),
+  };
+  expect(score.safeParse(expressive).success).toBe(false);
+  expect(score.safeParse({ ...expressive, schemaVersion: 2 }).success).toBe(
+    true,
+  );
+  expect(score.safeParse({ ...data, schemaVersion: 3 }).success).toBe(false);
   expect(score.safeParse({ ...data, audioOffsetSec: 0 }).success).toBe(false);
   expect(
     score.safeParse({

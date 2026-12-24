@@ -58,6 +58,7 @@ export default function ScoreViewerController({ song }: { song: Song }) {
         level={active}
         levels={current.difficulties.map((d) => ({ name: gradeLabel[d] }))}
         bars={bars}
+        events={loaded.events}
         onSelectLevel={select}
       />
     </>

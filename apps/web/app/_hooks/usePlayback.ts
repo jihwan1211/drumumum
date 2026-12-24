@@ -1,3 +1,4 @@
+import type { Hit } from "@drumrumrum/contracts";
 import { useCallback, useState } from "react";
 import { BEATS_PER_BAR } from "../constants";
 import type { Bars } from "../types";
@@ -5,13 +6,14 @@ import { useAudioPlayback } from "./useAudioPlayback";
 import { useBarLoop } from "./useBarLoop";
 
 export interface PlaybackOptions {
+  events?: readonly Hit[];
   onRound?: () => void;
   resumeAll?: boolean;
 }
 export function usePlayback(
   bars: Bars,
   originalBpm: number,
-  { onRound, resumeAll = false }: PlaybackOptions = {},
+  { events, onRound, resumeAll = false }: PlaybackOptions = {},
 ) {
   const [running, setRunning] = useState(false);
   const [bpm, setBpm] = useState(originalBpm);
@@ -31,6 +33,7 @@ export function usePlayback(
   }, [barLoop.clear, moveTo]);
   const resumeAudio = useAudioPlayback({
     bars,
+    events,
     running,
     secondsPerBar,
     metronome,

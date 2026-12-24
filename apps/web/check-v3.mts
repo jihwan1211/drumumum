@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
 const base = "http://127.0.0.1:3147";
-const browser = await chromium.launch({ channel: "chrome", headless: true });
+const checkV4 = process.argv.includes("--v4");
+const browser = await chromium.launch({
+  channel: "chrome",
+  headless: true,
+  args: ["--mute-audio"],
+});
 try {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 900 },
@@ -20,6 +25,10 @@ try {
     ["oort", "오르트구름", 110],
   ] as const) {
     await page.goto(base);
+    if (checkV4) {
+      const detail = await page.request.get(`${base}/api/v1/songs/${id}`);
+      assert.equal((await detail.json()).schemaVersion, 2);
+    }
     await page.locator(`.song[href*="id=${id}&"]`).waitFor();
     if (id === "horizon") await page.screenshot({ path: ".next/landing3.png" });
     await page.getByRole("searchbox").fill(title.replaceAll(" ", ""));
@@ -37,6 +46,33 @@ try {
       assert.equal(await page.locator(".hand").count(), 0);
       assert.equal(await page.locator(".staff:not(:has(.measure))").count(), 0);
       assert.equal(await page.locator(".staff [d*='Infinity']").count(), 0);
+      if (checkV4) {
+        if (id === "horizon")
+          await page
+            .locator(".wide .crescendo")
+            .first()
+            .waitFor({ state: "attached" });
+        if (id === "486" && name !== "초급")
+          await page
+            .locator(".wide .diminuendo")
+            .first()
+            .waitFor({ state: "attached" });
+        if (name === "고급" && id !== "486") {
+          await page
+            .locator(".wide .subdivision-32")
+            .first()
+            .waitFor({ state: "attached" });
+          await page
+            .locator(".wide .rim")
+            .first()
+            .waitFor({ state: "attached" });
+        }
+        if (name === "고급")
+          await page
+            .locator(".wide .ghost")
+            .first()
+            .waitFor({ state: "attached" });
+      }
       if (id === "horizon" && name === "초급") {
         assert.equal(
           await page.locator(".wide .measure").first().locator(".rest").count(),
@@ -77,7 +113,7 @@ try {
   await page.goto(`${base}/score?id=unknown`);
   await page.getByRole("alert").filter({ hasText: "공개된 악보" }).waitFor();
   assert.deepEqual(errors, []);
-  console.log("V3 PASS");
+  console.log(checkV4 ? "V4 PASS" : "V3 PASS");
 } finally {
   await browser.close();
 }

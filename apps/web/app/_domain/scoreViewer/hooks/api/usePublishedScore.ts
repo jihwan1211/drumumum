@@ -1,4 +1,4 @@
-import { difficulty } from "@drumrumrum/contracts";
+import { difficulty, type Hit } from "@drumrumrum/contracts";
 import {
   detail,
   gradeResponse,
@@ -10,7 +10,7 @@ import { CatalogError, readCatalog } from "../../../../_utils/catalogApi";
 import type { Bars } from "../../../../types";
 import { toBars } from "../../utils/toBars";
 
-type Loaded = { song: SongDetail; level: number; bars: Bars };
+type Loaded = { song: SongDetail; level: number; bars: Bars; events: Hit[] };
 export async function loadScore(
   id: string,
   requested: string | null,
@@ -41,6 +41,7 @@ export async function loadScore(
         song,
         level: song.difficulties.indexOf(grade),
         bars: toBars(song.barCount, data.events),
+        events: data.events,
       };
     } catch (error) {
       if (attempt || !(error instanceof CatalogError) || error.status !== 409)

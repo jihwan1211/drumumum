@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Drumly",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "paths": {
     "/api/v1/songs": {
@@ -290,7 +290,10 @@
                     },
                     "schemaVersion": {
                       "type": "number",
-                      "const": 1
+                      "enum": [
+                        1,
+                        2
+                      ]
                     }
                   },
                   "required": [
@@ -491,9 +494,10 @@
                             "maximum": 9007199254740991
                           },
                           "step": {
-                            "type": "integer",
+                            "type": "number",
                             "minimum": 0,
-                            "maximum": 15
+                            "maximum": 15.5,
+                            "multipleOf": 0.5
                           },
                           "code": {
                             "type": "string",
@@ -529,6 +533,35 @@
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 127
+                          },
+                          "accent": {
+                            "type": "boolean"
+                          },
+                          "ghost": {
+                            "type": "boolean"
+                          },
+                          "dynamic": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "crescendo",
+                                  "diminuendo"
+                                ]
+                              },
+                              "end": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 15.5,
+                                "multipleOf": 0.5
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "end"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [

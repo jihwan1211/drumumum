@@ -374,6 +374,22 @@ test("마지막 2마디에 빈 모바일 오선과 무한 좌표가 없다", () 
   act(() => root.unmount());
 });
 
+test("V4는 32분음표가 있는 박만 세분하고 빈칸과 마지막 타격을 보존한다", () => {
+  const s = {
+    bar: 1,
+    step: 14.5,
+    code: "S",
+    articulation: "S",
+    note: 38,
+    velocity: 75,
+  } as const;
+  const [bar] = toBars(1, [s, { ...s, step: 15.5 }, { ...s, step: 4 }]);
+  assert.deepEqual(bar.slice(0, 3), ["", "S", ""]);
+  assert.deepEqual(bar[3].split(" "), ["", "", "", "", "", "S", "", "S"]);
+  assert.throws(() => toBars(1, [{ ...s, step: 1.25 }]));
+  assert.throws(() => toBars(2, [{ ...s, step: 16 }]));
+});
+
 test("발행 버전 변경 시 상세를 갱신하고 선택한 등급만 재조회한다", async (t) => {
   const responses: Response[] = [];
   const calls: string[] = [];

@@ -1,3 +1,4 @@
+import type { Hit } from "@drumrumrum/contracts";
 import { useMemo } from "react";
 import PlaybackControlsView from "../../../_components/PlaybackControlsView";
 import ScoreView from "../../../_components/ScoreView";
@@ -12,6 +13,7 @@ function printScore() {
 export default function ScorePlayerController({
   song,
   bars,
+  events,
   level,
   levels,
   onSelectLevel,
@@ -19,6 +21,7 @@ export default function ScorePlayerController({
 }: {
   song: { title: string; artist: string; bpm: number; parts: string[] };
   bars: Bars;
+  events?: Hit[];
   level: number;
   levels: { name: string }[];
   onSelectLevel: (level: number) => void;
@@ -26,7 +29,9 @@ export default function ScorePlayerController({
 }) {
   const { full, toggleFullscreen } = useFullscreen();
   const name = levels[level].name;
-  const { scoreProps, controlsProps } = useScorePlayback(bars, song.bpm);
+  const { scoreProps, controlsProps } = useScorePlayback(bars, song.bpm, {
+    events,
+  });
   const rows = useMemo(
     () => song.parts.map((part) => ({ part })),
     [song.parts],
@@ -57,6 +62,7 @@ export default function ScorePlayerController({
             </>
           }
           rows={rows}
+          events={events}
           {...scoreProps}
         />
       </main>

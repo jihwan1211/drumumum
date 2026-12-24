@@ -1,9 +1,9 @@
 "use client";
 import { BookOpen, X } from "lucide-react";
 import { useRef } from "react";
+import { drumCode } from "../_utils/drumCode";
 import { STAFF_LINE_YS } from "../constants";
 import type { DrumCode } from "../types";
-import { drumCode } from "../_utils/drumCode";
 import HeadView from "./HeadView";
 
 const names: Record<DrumCode, string> = {
@@ -21,7 +21,11 @@ export default function HelpView() {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
-      <button className="guide" onClick={() => dialog.current?.showModal()}>
+      <button
+        type="button"
+        className="guide"
+        onClick={() => dialog.current?.showModal()}
+      >
         <BookOpen />
         악보 읽는 법
       </button>
@@ -30,6 +34,7 @@ export default function HelpView() {
         <h2 id="help-title">
           악보 읽는 법
           <button
+            type="button"
             aria-label="닫기"
             title="닫기"
             onClick={() => dialog.current?.close()}
@@ -44,7 +49,7 @@ export default function HelpView() {
         <div className="legend">
           {Object.entries(names).map(([code, title]) => (
             <div key={code}>
-              <svg viewBox="0 0 46 90">
+              <svg viewBox="0 0 46 90" aria-hidden="true">
                 {STAFF_LINE_YS.map((y) => (
                   <path key={y} d={`M0 ${y}H46`} stroke="currentColor" />
                 ))}
@@ -54,6 +59,11 @@ export default function HelpView() {
             </div>
           ))}
         </div>
+        <p>
+          마름모는 림, 괄호는 여리게 치는 고스트 노트예요. 짧은 &gt;는
+          악센트예요. 오선 아래 긴 쐐기가 벌어지면 점점 세게, 좁아지면 점점
+          여리게 연주해요.
+        </p>
       </dialog>
     </>
   );

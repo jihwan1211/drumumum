@@ -59,7 +59,7 @@ export async function register(db: D1Database, input: Score) {
       .bind(songId, title, artist, normalizeSearch(`${title} ${artist}`)),
     db
       .prepare(
-        "INSERT INTO song_revisions(id,song_id,revision,schema_version,bpm,time_signature,bar_count,parts,engine_version,created_at) VALUES(?,?,?,?,?,'4/4',?,?,'v3',?)",
+        "INSERT INTO song_revisions(id,song_id,revision,schema_version,bpm,time_signature,bar_count,parts,engine_version,created_at) VALUES(?,?,?,?,?,'4/4',?,?,?,?)",
       )
       .bind(
         key,
@@ -69,6 +69,7 @@ export async function register(db: D1Database, input: Score) {
         bpm,
         barCount,
         JSON.stringify(parts),
+        schemaVersion === 2 ? "v4" : "v3",
         Date.now(),
       ),
     ...song.arrangements.map((a) =>

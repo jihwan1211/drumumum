@@ -180,3 +180,47 @@ it("등록된 악보가 변경되면 발행을 거부한다", async () => {
   ).rejects.toThrow(/체크섬/);
   await request("/broken", 404);
 }, 15000);
+
+it("V4 등록과 발행에서 32분음표, 강약선, 주법을 보존하고 V3로 복구한다", async () => {
+  const db = proxy.env.DB;
+  const name = "expression";
+  await register(db, fixture(name));
+  await publish(db, name, "publish", 1, null, "v3");
+  const v4 = fixture(name, 2);
+  v4.schemaVersion = 2;
+  const grade = v4.arrangements.find((a) => a.difficulty === "advanced");
+  if (!grade) throw Error("고급 누락");
+  const snare = { bar: 1, code: "S", articulation: "S", note: 38 } as const;
+  grade.events = [
+    {
+      ...snare,
+      step: 14,
+      velocity: 38,
+      ghost: true,
+      dynamic: { kind: "crescendo", end: 15.5 },
+    },
+    { ...snare, step: 14.5, velocity: 62 },
+    { ...snare, step: 15, velocity: 83 },
+    { ...snare, step: 15.5, velocity: 115, accent: true },
+  ];
+  await register(db, v4);
+  expect(detail.parse(await request("/expression")).schemaVersion).toBe(1);
+  await publish(db, name, "publish", 2, 1, "v4");
+  expect(detail.parse(await request("/expression")).schemaVersion).toBe(2);
+  const endpoint = "/expression/arrangements/advanced?revision=";
+  await request(endpoint + 1, 409);
+  expect(gradeResponse.parse(await request(endpoint + 2)).events).toEqual(
+    grade.events,
+  );
+  expect(
+    await db
+      .prepare(
+        "SELECT engine_version FROM song_revisions WHERE song_id=? AND revision=2",
+      )
+      .bind(name)
+      .first("engine_version"),
+  ).toBe("v4");
+  await publish(db, name, "restore", 1, 2, "rollback");
+  expect(detail.parse(await request("/expression")).schemaVersion).toBe(1);
+  await request(endpoint + 2, 409);
+}, 30000);

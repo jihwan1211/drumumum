@@ -11,15 +11,26 @@ export const gmNotes = {
   T: 48,
   C: 49,
 } as const;
+// Stored positions count sixteenths. Schema 2 also accepts the halfway point.
+export const step = z.number().min(0).max(15.5).multipleOf(0.5);
+export const dynamic = z.strictObject({
+  kind: z.enum(["crescendo", "diminuendo"]),
+  end: step,
+});
 export const hit = z
   .strictObject({
     bar: z.int().positive(),
-    step: z.int().min(0).max(15),
+    step,
     code: z.enum(["K", "S", "F", "H", "O", "T", "C"]),
     articulation: z.enum(["K", "R", "S", "F", "H", "O", "T", "C"]),
     note: z.int(),
     velocity: z.int().min(1).max(127),
+    accent: z.boolean().optional(),
+    ghost: z.boolean().optional(),
+    dynamic: dynamic.optional(),
   })
+  .refine((e) => !(e.ghost && e.accent), "고스트 노트와 악센트가 겹칩니다")
+  .refine((e) => !e.dynamic || e.step < e.dynamic.end, "강약선 길이 오류")
   .refine(
     (e) =>
       e.note === gmNotes[e.articulation] &&
@@ -27,14 +38,32 @@ export const hit = z
     "악기와 MIDI 정보 불일치",
   );
 
+function validPhrases(events: Hit[]) {
+  const marked = events.filter((e) => e.dynamic);
+  if (!marked.length) return true;
+  const positions = new Set(events.map((e) => (e.bar - 1) * 16 + e.step));
+  const ends = new Map<number, number>();
+  marked.sort((a, b) => a.step - b.step);
+  for (const { bar, step, dynamic } of marked) {
+    if (!dynamic) continue;
+    if (step < (ends.get(bar) ?? 0)) return false;
+    if (!positions.has((bar - 1) * 16 + dynamic.end)) return false;
+    ends.set(bar, dynamic.end);
+  }
+  return true;
+}
+
 export const arrangement = z.strictObject({
   arrangementType: z.literal("solo-kit"),
   difficulty,
-  events: z.array(hit).min(1),
+  events: z
+    .array(hit)
+    .min(1)
+    .refine(validPhrases, "강약선 중복 또는 끝 타격 누락"),
 });
 export const score = z
   .strictObject({
-    schemaVersion: z.literal(1),
+    schemaVersion: z.literal([1, 2]),
     songId: z.string().trim().min(1),
     revision: z.int().positive(),
     title: z.string().trim().min(1),
@@ -45,6 +74,20 @@ export const score = z
     parts: z.array(z.string().trim().min(1)),
     arrangements: z.array(arrangement).length(3),
   })
+  .refine(
+    (s) =>
+      s.schemaVersion === 2 ||
+      s.arrangements.every((a) =>
+        a.events.every(
+          (e) =>
+            Number.isInteger(e.step) &&
+            e.accent === undefined &&
+            e.ghost === undefined &&
+            e.dynamic === undefined,
+        ),
+      ),
+    "V3 악보에는 32분음표나 표현 정보를 사용할 수 없습니다",
+  )
   .refine(
     (s) => s.parts.length === Math.ceil(s.barCount / 4),
     "악보 행 수 불일치",

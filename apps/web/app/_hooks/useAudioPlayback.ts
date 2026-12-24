@@ -1,9 +1,11 @@
+import type { Hit } from "@drumrumrum/contracts";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { startPlayback } from "../_utils/audio/startPlayback";
 import type { Bars, LoopSelection } from "../types";
 
 interface Options {
   bars: Bars;
+  events?: readonly Hit[];
   running: boolean;
   secondsPerBar: number;
   metronome: boolean;
@@ -16,8 +18,15 @@ interface Options {
 }
 
 export function useAudioPlayback(options: Options) {
-  const { bars, running, secondsPerBar, metronome, selection, seekVersion } =
-    options;
+  const {
+    bars,
+    events,
+    running,
+    secondsPerBar,
+    metronome,
+    selection,
+    seekVersion,
+  } = options;
   const audio = useRef<AudioContext | null>(null);
   const total = bars.length;
   const range = selection.mode === "active" ? selection.range : null;
@@ -43,6 +52,7 @@ export function useAudioPlayback(options: Options) {
     if (!running || !audio.current) return;
     return startPlayback(audio.current, {
       getBars,
+      events,
       secondsPerBar,
       metronome,
       startBar: startPosition(),
@@ -51,7 +61,16 @@ export function useAudioPlayback(options: Options) {
       onEnd,
       onRound: repeatAll ? onRound : undefined,
     });
-  }, [running, total, secondsPerBar, metronome, range, repeatAll, seekVersion]);
+  }, [
+    running,
+    events,
+    total,
+    secondsPerBar,
+    metronome,
+    range,
+    repeatAll,
+    seekVersion,
+  ]);
 
   return () => {
     audio.current ??= new AudioContext();

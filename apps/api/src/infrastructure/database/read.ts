@@ -1,7 +1,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { type Difficulty, difficulty, type Hit } from "@drumrumrum/contracts";
 import { normalizeSearch } from "@drumrumrum/contracts/api";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { ArrangementsRepository } from "../../modules/arrangements/arrangements.repository";
 import type { SongsRepository } from "../../modules/songs/songs.repository";
@@ -11,7 +11,7 @@ export function repositories(binding: D1Database) {
   const published = and(
     eq(s.publishedRevisionId, r.id),
     eq(s.id, r.songId),
-    eq(r.schemaVersion, 1),
+    inArray(r.schemaVersion, [1, 2]),
   );
   const summary = {
     songId: s.id,
@@ -48,13 +48,17 @@ export function repositories(binding: D1Database) {
           ...summary,
           revision: r.revision,
           barCount: r.barCount,
+          schemaVersion: r.schemaVersion,
           parts: r.parts,
         })
         .from(s)
         .innerJoin(r, published)
         .where(eq(s.id, id))
         .get();
-      return row && { ...row, timeSignature: [4, 4], schemaVersion: 1 };
+      if (!row) return undefined;
+      const { schemaVersion } = row;
+      if (schemaVersion !== 1 && schemaVersion !== 2) return undefined;
+      return { ...row, timeSignature: [4, 4], schemaVersion };
     },
   };
   const arrangements: ArrangementsRepository = {

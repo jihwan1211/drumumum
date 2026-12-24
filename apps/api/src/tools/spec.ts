@@ -50,7 +50,7 @@ function get(
 export function openApi() {
   return {
     openapi: "3.1.0",
-    info: { title: "Drumly", version: "1.0.0" },
+    info: { title: "Drumly", version: "1.1.0" },
     paths: {
       "/api/v1/songs": get(
         "공개 곡 검색",

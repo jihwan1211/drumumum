@@ -1,6 +1,7 @@
 import {
   type Difficulty,
   difficulty,
+  dynamic,
   type Hit,
   hit,
   type Score,
@@ -24,10 +25,15 @@ const input = z.object({
   durationSec: z.number().positive(),
   barStartSec: z.array(z.number()).min(1),
   levels: z.tuple([view, view]),
+  dynamics: z
+    .array(dynamic.extend({ bar: hit.shape.bar, start: hit.shape.step }))
+    .optional(),
   events: z
     .array(
       z.object({
         ...hit.shape,
+        // The Python exporter puts hairpins in song.dynamics, not in hits.
+        dynamic: z.never().optional(),
         limb: z.enum(["R", "L", "RF"]),
         timeSec: z.number(),
         gridSec: z.number(),
@@ -39,8 +45,13 @@ type Source = z.infer<typeof input>;
 // Input seconds are rounded to six decimal places in the Python exporter.
 const close = (a: number, b: number) => Math.abs(a - b) <= 0.000002;
 
-function validateGrid(song: Source) {
+function validateGrid(song: Source, schemaVersion: Score["schemaVersion"]) {
   const count = song.barStartSec.length;
+  const isV4 = schemaVersion === 2;
+  if (isV4 !== (song.dynamics !== undefined))
+    throw Error("채보 버전과 강약선 필드 불일치");
+  const units = isV4 ? 2 : 1;
+  const slotsPerBeat = 4 * units;
   if (song.levels.some((v) => v.bars.length !== count))
     throw Error("보기별 마디 수 불일치");
   for (const [i, t] of song.barStartSec.entries()) {
@@ -51,12 +62,24 @@ function validateGrid(song: Source) {
       throw Error(`${i + 1}마디 시작 시간 불일치`);
   }
   const occupied = new Set<string>();
-  const grid = Array.from({ length: count * 16 }, () => new Set<string>());
+  const grid = Array.from(
+    { length: count * 16 * units },
+    () => new Set<string>(),
+  );
   const events: Hit[] = [];
-  for (const { limb, timeSec, gridSec, ...event } of song.events) {
+  for (const {
+    limb,
+    timeSec,
+    gridSec,
+    accent,
+    ghost,
+    ...event
+  } of song.events) {
+    if (!isV4 && (accent !== undefined || ghost !== undefined))
+      throw Error("V3 악보의 표현 필드 오류");
     const { bar, step, code } = event;
     const pos = (bar - 1) * 16 + step;
-    const slot = grid[pos];
+    const slot = grid[pos * units];
     const where = `${bar}마디 ${step}칸`;
     if (!slot) throw Error(`${where} 마디 범위 초과`);
     const expected = song.audioOffsetSec + (pos * 15) / song.bpm;
@@ -77,22 +100,36 @@ function validateGrid(song: Source) {
     )
       throw Error(`${where} 악기 중복`);
     slot.add(code);
-    events.push(event);
+    events.push({
+      ...event,
+      ...(accent && { accent }),
+      ...(ghost && { ghost }),
+    });
+  }
+  // A hairpin belongs to a phrase, so only the first hit in a chord carries it.
+  for (const { bar, start, end, kind } of song.dynamics ?? []) {
+    const anchor = events.find((e) => e.bar === bar && e.step === start);
+    if (!anchor || anchor.dynamic)
+      throw Error(`${bar}마디 강약선 시작 타격 누락 또는 중복`);
+    anchor.dynamic = { kind, end };
   }
   // Preserve leading, trailing and consecutive empty tokens as rests.
   for (const [index, level] of song.levels.entries()) {
     for (const [bar, beats] of level.bars.entries()) {
       for (const [beat, value] of beats.entries()) {
         const tokens = value.split(" ");
-        if (![1, 2, 4].includes(tokens.length))
+        if (
+          ![1, 2, 4, 8].includes(tokens.length) ||
+          tokens.length > slotsPerBeat
+        )
           throw Error("지원하지 않는 박 분할");
-        for (let i = 0; i < 4; i++) {
-          const step = beat * 4 + i;
-          const expected = [...grid[bar * 16 + step]]
+        for (let i = 0; i < slotsPerBeat; i++) {
+          const step = beat * 4 + i / units;
+          const expected = [...grid[(bar * 16 + step) * units]]
             .filter((c) => index === 1 || c === "K" || c === "S")
             .sort()
             .join("");
-          const actual = tokens[(i * tokens.length) / 4] ?? "";
+          const actual = tokens[(i * tokens.length) / slotsPerBeat] ?? "";
           if ([...actual].sort().join("") !== expected)
             throw Error(`${bar + 1}마디 ${step}칸 보기 ${index} 타격 불일치`);
         }
@@ -106,6 +143,23 @@ export function convertV3(
   songId: string,
   revision: number,
   files: unknown[],
+): Score {
+  return convert(songId, revision, files, 1);
+}
+
+export function convertV4(
+  songId: string,
+  revision: number,
+  files: unknown[],
+): Score {
+  return convert(songId, revision, files, 2);
+}
+
+function convert(
+  songId: string,
+  revision: number,
+  files: unknown[],
+  schemaVersion: Score["schemaVersion"],
 ): Score {
   const sources = z.array(input).length(3).parse(files);
   const first = sources[0];
@@ -130,7 +184,7 @@ export function convertV3(
   }
   const { title, artist, bpm, timeSignature, parts } = first;
   return score.parse({
-    schemaVersion: 1,
+    schemaVersion,
     songId,
     revision,
     title,
@@ -145,7 +199,7 @@ export function convertV3(
       return {
         arrangementType: "solo-kit",
         difficulty: grade,
-        events: validateGrid(source),
+        events: validateGrid(source, schemaVersion),
       };
     }),
   });

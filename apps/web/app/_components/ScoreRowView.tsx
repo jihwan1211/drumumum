@@ -1,3 +1,4 @@
+import type { Hit } from "@drumrumrum/contracts";
 import { memo, type ReactNode } from "react";
 import { BARS_PER_ROW } from "../constants";
 import type { Bars, Hand, LoopSelection } from "../types";
@@ -12,6 +13,7 @@ interface Props {
   i: number;
   barsPerRow: number;
   bars: Bars;
+  eventsByBar?: readonly Hit[][];
   selection: LoopSelection;
   playbackPosition: number;
   last: boolean;
@@ -25,6 +27,7 @@ export default memo(function ScoreRowView({
   i,
   barsPerRow,
   bars,
+  eventsByBar,
   selection,
   playbackPosition,
   last,
@@ -37,6 +40,7 @@ export default memo(function ScoreRowView({
       {heading ?? <span className="part">{part}</span>}
       <StaffView
         bars={bars.slice(start, start + barsPerRow)}
+        eventsByBar={eventsByBar}
         row={i}
         barsPerRow={barsPerRow}
         hands={hands}
@@ -54,6 +58,7 @@ export default memo(function ScoreRowView({
           compact
           offset={offset}
           bars={bars.slice(start + offset, start + offset + MOBILE_BARS)}
+          eventsByBar={eventsByBar}
           row={i}
           barsPerRow={barsPerRow}
           hands={hands}

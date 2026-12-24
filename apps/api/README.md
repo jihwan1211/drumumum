@@ -1,6 +1,6 @@
 # Drumly 악보 API와 로컬 발행
 
-모든 명령은 apps/api에서 실행한다. 초기화와 조회, 운영자 도구는 wrangler.local.json의 로컬 D1을 사용한다. 이 설정은 실제 배포용이 아니다. 웹 개발 서버와 현재 운영 웹은 아직 이 API를 호출하지 않는다.
+모든 명령은 apps/api에서 실행한다. 초기화와 조회, 운영자 도구는 wrangler.local.json의 로컬 D1을 사용한다. 웹 개발 서버는 /api 요청을 로컬 Worker로 전달한다. 운영 배포에는 별도의 Worker 경로와 D1 바인딩이 필요하다.
 
 ## 조회
 
@@ -16,13 +16,13 @@
 
 ## 운영자 CLI
 
-등록 시 한 곡 폴더 아래 beginner, middle, advanced의 song.json 세 개를 읽는다. 각 파일은 V3 내부 검증 필드가 있는 원본 JSON이어야 한다. 음원과 MIDI, PDF는 필요하지 않다. ID는 영문, 숫자, 밑줄, 하이픈으로 1~96자다. 기존 ID의 제목과 가수는 유지한다.
+등록 시 한 곡 폴더 아래 beginner, middle, advanced의 song.json 세 개를 읽는다. V3는 `register`, V4는 `register-v4`로 등록한다. 내부 검증 필드가 있는 각 버전의 원본 JSON을 사용한다. 음원과 MIDI, PDF는 필요하지 않다. ID는 영문, 숫자, 밑줄, 하이픈으로 1~96자다. 기존 ID의 제목과 가수는 유지한다.
 
 ~~~sh
 pnpm library register sample 1 "<V3 곡 폴더 절대 경로>"
 pnpm library publish sample 1 none "최초 검수"
-pnpm library register sample 2 "<수정한 V3 곡 폴더 절대 경로>"
-pnpm library publish sample 2 1 "편곡 수정"
+pnpm library register-v4 sample 2 "<V4 곡 폴더 절대 경로>"
+pnpm library publish sample 2 1 "V4 편곡 검수"
 pnpm library restore sample 1 2 "이전 버전 복구"
 pnpm library withdraw sample 1 "공개 중지"
 pnpm library restore sample 2 none "재검수 완료"

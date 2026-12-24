@@ -7,7 +7,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "convert:v3": "tsx src/convert.ts",
-    "verify:v3": "tsx src/verify.ts"
+    "verify:v3": "tsx src/verify.ts",
+    "convert:v4": "tsx src/convert.ts --v4",
+    "verify:v4": "tsx src/verify.ts --v4"
   },
   "dependencies": {
     "@drumrumrum/contracts": "workspace:*",
