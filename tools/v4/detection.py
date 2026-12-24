@@ -1,4 +1,4 @@
-"""Detect stereo attacks, estimate a constant tempo and find the bar starts."""
+"""Detect snare and cymbal attacks, estimate a constant tempo and find the bar starts."""
 
 from itertools import product
 
@@ -7,9 +7,7 @@ from audio_analysis import RATE, read_mix
 from scipy.ndimage import uniform_filter1d
 from scipy.signal import find_peaks
 
-from fusion import CODES, decode
-
-gm = {"C": 49, "O": 46, "H": 42, "T": 48, "S": 38, "F": 41, "K": 36}
+from fusion import CODES
 
 
 def rise(y, dist, cut):
@@ -24,19 +22,8 @@ def rise(y, dist, cut):
 
 def detect(b, scale=1):
     hits = []
-    for typ, sig, dist, cut in [
-        ("K", b[:, 0], 25, 70),
-        ("S", b[:, 3] - 0.12 * b[:, 1], 23, 32),
-        ("T", b[:, 11] + b[:, 12], 26, 32),
-    ]:
-        for k, v in rise(sig, dist, cut * scale):
-            m = b[k : k + 18].max(0)
-            if typ == "K" and m[0] < 0.45 * m[1] and m[11] > 30:
-                continue
-            code = typ
-            if typ == "T":
-                code = "F" if m[10] > 0.23 * m[11] else "T"
-            hits.append((k, code, v / cut))
+    for k, v in rise(b[:, 3] - 0.12 * b[:, 1], 23, 32 * scale):
+        hits.append((k, "S", v / 32))
     # High-frequency attacks. Discount broadband energy from simultaneous shells.
     high = np.hypot(b[:, 9], b[:, 19])
     cym = uniform_filter1d(high + 0.6 * b[:, 18] + 0.22 * b[:, 17], 3)
@@ -68,16 +55,6 @@ def detect(b, scale=1):
         )
         hits.append((k, code, v / 6))
     return sorted(hits)
-
-
-def model_onsets(probabilities, velocities):
-    """Model attacks as (300 Hz frame, code, weight), one per code and instant."""
-    strongest = {}
-    for t, key, velocity, _ in decode(probabilities, velocities):
-        if key in CODES:
-            at = round(t * 300), CODES[key]
-            strongest[at] = max(velocity / 32, strongest.get(at, 0))
-    return sorted((k, code, weight) for (k, code), weight in strongest.items())
 
 
 def grid_phase(raw, bpm):
@@ -212,82 +189,14 @@ def downbeat(raw, bpm, mix, stem, probabilities):
     return float(fine + np.argmax(scores) * step)
 
 
-def transcribe(source, bands, probabilities, velocities, stem, title, artist):
-    raw = detect(bands)
-    onsets = model_onsets(probabilities, velocities)
+def locate(source, stem, notes, probabilities):
+    """Return the BPM and the second at which the first bar starts."""
+    raw = [(round(t * 300), CODES[key], v / 32) for t, key, v, p in notes if p >= 0.5]
     mix = read_mix(source)
-    bpm = tempo(onsets)
-    if backbeat(onsets, bpm, 3).max() > backbeat(onsets, bpm, 4).max():
+    bpm = tempo(raw)
+    if backbeat(raw, bpm, 3).max() > backbeat(raw, bpm, 4).max():
         reject_triple_meter(mix, bpm)
-    offset = downbeat(onsets, bpm, mix, stem, probabilities)
-    dur = len(stem) / RATE
-    step = 15 / bpm
-    if offset > min(x[0] for x in raw) / 300 + step / 2:
-        offset -= 16 * step
-    bars = int(np.ceil((dur - offset) / (16 * step)))
-
-    def project(hits):
-        grid = {}
-        for k, c, v in hits:
-            time = k / 300
-            ix = round((time - offset) / step)
-            if not 0 <= ix < bars * 16 or offset + ix * step > dur:
-                continue
-            key = (ix, "cym" if c in "COH" else "tom" if c in "TF" else c)
-            if key in grid and grid[key][2] > v:
-                continue
-            grid[key] = (time, c, v)
-        return sorted((i, c, time, v) for (i, _), (time, c, v) in grid.items())
-
-    notes = project(raw)
-    events = []
-    lanes = [""] * (16 * bars)
-    for i, c, time, v in notes:
-        lanes[i] += c
-        events.append(
-            {
-                "bar": i // 16 + 1,
-                "step": i % 16,
-                "code": c,
-                "note": gm[c],
-                "velocity": min(125, round(32 + 42 * np.log1p(v))),
-                "timeSec": round(time, 5),
-                "gridSec": round(offset + i * step, 5),
-                "deltaMs": round(1000 * (time - offset - i * step), 2),
-            }
-        )
-
-    def view(codes):
-        def pack(g):
-            return " ".join(g if g[1] or g[3] else g[::2] if g[2] else g[:1])
-
-        return [
-            [pack(codes[j : j + 4]) for j in range(i, i + 16, 4)]
-            for i in range(0, len(codes), 16)
-        ]
-
-    # Independent instrument filter for viewer index 0. Index 1 is the full result.
-    song = {
-        "title": title,
-        "artist": artist,
-        "bpm": bpm,
-        "parts": [f"{i + 1}–{min(i + 4, bars)}마디" for i in range(0, bars, 4)],
-        "levels": [
-            {
-                "name": "킥 · 스네어",
-                "bars": view(["".join(c for c in g if c in "KS") for g in lanes]),
-            },
-            {"name": "전체 타격", "bars": view(lanes)},
-        ],
-        "arrangementType": None,
-        "difficulty": None,
-        "timeSignature": [4, 4],
-        "audioOffsetSec": round(offset, 6),
-        "durationSec": dur,
-        "barStartSec": [round(offset + i * 16 * step, 6) for i in range(bars)],
-        "instruments": gm,
-        "events": events,
-    }
-    if not events:
-        raise ValueError("No drum events on the estimated grid")
-    return song
+    offset = downbeat(raw, bpm, mix, stem, probabilities)
+    if offset > notes[0][0] + 7.5 / bpm:
+        offset -= 240 / bpm
+    return bpm, offset

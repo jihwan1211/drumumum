@@ -25,7 +25,6 @@ FAMILIES = {
 OUT_OF_SCOPE = "BebopJazz CoolJazz FreeJazz FusionJazz ModalJazz Reggae Rockabilly SwingJazz"
 HOLDOUT = "Beatles Britpop FunkJazz Gospel Hendrix Shadows"
 STAGES = {
-    "detector": "work/detected.json",
     "model": "work/pretrained/song.json",
     "fused": "work/fusion/conservative-song.json",
     "advanced": "result/advanced/song.json",
@@ -84,7 +83,6 @@ def run(root, name):
                     temp / "result",
                     name,
                     "benchmark",
-                    transcribe.parser().parse_args(["-", "--out", "-"]).kit,
                 )
         except Exception as error:
             return {
@@ -115,7 +113,7 @@ def run(root, name):
             stage: compare(
                 annotations,
                 data["events"],
-                "timeSec" if stage in ("detector", "model", "fused") else "gridSec",
+                "timeSec" if stage in ("model", "fused") else "gridSec",
             )
             for stage, data in songs.items()
         },

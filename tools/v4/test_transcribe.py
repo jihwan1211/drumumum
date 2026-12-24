@@ -10,7 +10,7 @@ import numpy as np
 from arranger import contours, tie_break_hands
 from detection import downbeat, tempo
 
-from fusion import align_hits, decode
+from fusion import confirm, decode, score, screen
 from transcribe import CACHE_FILES, REPO, external, parser, run, validate_cache, write
 
 
@@ -67,31 +67,35 @@ class Timing(unittest.TestCase):
         p[2:5, 9] = [0.45, 0.81, 0.65]
         p[4, 11] = 0.49
         notes = decode(p, np.ones_like(p))
-        self.assertEqual(notes, [(0.06, 36, 127, 0.81)])
+        self.assertEqual([n for n in notes if n[1] == 36], [(0.06, 36, 127, 0.81)])
 
-    def test_lag_can_cross_a_bar(self):
-        s = {
-            "bpm": 120,
-            "barStartSec": [0, 2],
-            "audioOffsetSec": 0,
-            "durationSec": 4,
-            "events": [
-                {
-                    "bar": 1,
-                    "step": 15,
-                    "code": "S",
-                    "note": 38,
-                    "timeSec": 1.936,
-                    "velocity": 80,
-                }
-            ],
-        }
-        self.assertEqual(set(align_hits(s, [], {"S": -0.005})), {(16, "S")})
-        self.assertEqual(set(align_hits(s, [], {})), {(15, "S")})
-        s["events"].append(
-            {"bar": 2, "step": 0, "code": "S", "note": 38, "timeSec": 2, "velocity": 90}
+    def test_kick_with_a_snare_spectrum_is_dropped_but_a_soft_kick_stays(self):
+        bands = np.full((1200, 20), 0.01)
+        kick, soft, snare = (1.0, 36, 100, 0.98), (2.0, 36, 80, 0.9), (3.0, 36, 90, 0.7)
+        bands[300:310, :4] = [200, 250, 40, 40]
+        bands[600:610, :4] = [40, 60, 15, 15]
+        bands[900:910, :4] = [15, 60, 200, 200]
+        self.assertEqual(screen([kick, soft, snare], bands), [kick, soft])
+
+    def test_notes_in_near_silence_are_dropped(self):
+        bands = np.full((1200, 20), 0.01)
+        bands[300:310, 3:8] = bands[600:610, 3:8] = 50
+        loud, late, silent = (1.0, 38, 90, 0.8), (2.0, 38, 90, 0.8), (3.0, 38, 70, 0.6)
+        self.assertEqual(screen([loud, late, silent], bands), [loud, late])
+
+    def test_detector_support_lowers_the_hat_threshold(self):
+        quiet = (1.0, 42, 60, 0.4)
+        self.assertEqual(list(confirm([quiet], [])), [])
+        self.assertEqual(list(confirm([quiet], [(300, "O", 2)])), [quiet])
+        self.assertEqual(list(confirm([quiet], [(330, "H", 2)])), [])
+
+    def test_slots_keep_the_likeliest_hit_of_each_family(self):
+        notes = [(1.93, 38, 80, 0.9), (1.99, 46, 70, 0.6), (2.02, 42, 60, 0.8), (2.0, 36, 90, 1)]
+        events = score(notes, 120, 0, 4, "t", "a")["events"]
+        self.assertEqual(
+            [(e["bar"], e["step"], e["code"]) for e in events],
+            [(1, 15, "S"), (2, 0, "H"), (2, 0, "K")],
         )
-        self.assertEqual(set(align_hits(s, [], {"S": -0.005})), {(15, "S"), (16, "S")})
 
     def test_ramp_requires_multiple_changes_in_both_signals(self):
         grid = [{"S": v} for v in (40, 55, 70, 85)]
@@ -158,8 +162,7 @@ class LocalIO(unittest.TestCase):
 
     def test_no_partial_output_when_arrangement_fails(self):
         out = self.root / "악보"
-        args = parser().parse_args([str(self.source), "--out", str(out), "--portable"])
-        self.assertIsNone(args.kit)
+        args = parser().parse_args([str(self.source), "--out", str(out)])
         with (
             patch("transcribe.prepare", return_value={}),
             patch("transcribe.arrange", side_effect=ValueError("unsupported meter")),

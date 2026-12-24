@@ -1,314 +1,119 @@
-"""Project Dettato onto the source grid and merge only corroborated attacks."""
+"""Turn Dettato probabilities into hits and confirm them with the stereo detector."""
 
-from copy import deepcopy
-
-import mido
 import numpy as np
 from scipy.signal import find_peaks
 
 CODES = {
     36: "K",
-    37: "S",
-    38: "S",
-    39: "S",
-    40: "S",
-    41: "F",
-    42: "H",
-    43: "F",
-    44: "H",
-    45: "T",
+    **dict.fromkeys((37, 38, 39, 40), "S"),
+    **dict.fromkeys((41, 43), "F"),
+    **dict.fromkeys((45, 47, 48, 50), "T"),
+    # The model often hears a bright or loose hi-hat as a tambourine or cabasa.
+    **dict.fromkeys((42, 44, 54, 69), "H"),
     46: "O",
-    49: "C",
-    51: "C",
-    55: "C",
-    57: "C",
+    **dict.fromkeys((49, 51, 52, 53, 55, 57, 59), "C"),
 }
+FAMILY = {"K": "K", "S": "S", "H": "H", "O": "H", "T": "T", "F": "T", "C": "C"}
+# Columns of bands.npy that carry each family.
+BANDS = {
+    "K": slice(0, 2),
+    "S": slice(3, 8),
+    "H": slice(8, 10),
+    "T": slice(1, 5),
+    "C": slice(7, 10),
+}
+# Lowest model probability when the detector also hears the family, and when it does not.
+LIMITS = {
+    "K": (0.5, 0.5),
+    "S": (0.2, 0.3),
+    "H": (0.3, 0.75),
+    "T": (0.2, 0.2),
+    "C": (0.3, 0.3),
+}
+INSTRUMENTS = {"C": 49, "O": 46, "H": 42, "T": 48, "S": 38, "F": 41, "K": 36}
 
 
-def decode(p, v):
+def decode(probabilities, velocities):
+    """One (seconds, key, velocity, probability) per family and probability peak."""
     notes = []
-    for i, key in enumerate(range(27, 88)):
-        for j in find_peaks(p[:, i], height=0.5, distance=3)[0]:
-            notes.append(
-                (
-                    float(j) / 50,
-                    key,
-                    max(1, int(np.clip(v[j, i], 0, 1) * 127)),
-                    round(float(p[j, i]), 5),
-                )
-            )
+    for family, limits in LIMITS.items():
+        keys = np.array([k for k, code in CODES.items() if FAMILY[code] == family]) - 27
+        p = probabilities[:, keys]
+        for j in find_peaks(p.max(1), height=min(limits), distance=3)[0]:
+            key = keys[p[j].argmax()]
+            velocity = max(1, int(np.clip(velocities[j, key], 0, 1) * 127))
+            notes.append((float(j) / 50, int(key) + 27, velocity, float(p[j].max())))
     return sorted(notes)
 
 
-def model_hits(song, x, sr, probabilities, velocities):
-    s = deepcopy(song)
-    ref = abs(x).max()
-    step = 15 / s["bpm"]
-    offset = s["audioOffsetSec"]
-    selected = {}
-    for t, key, v, q in decode(probabilities, velocities):
+def screen(notes, bands):
+    """Drop notes in near silence and kicks with the spectrum of a snare body."""
+    kept = []
+    for family, span in BANDS.items():
+        group = [n for n in notes if FAMILY[CODES[n[1]]] == family]
+        if not group:
+            continue
+        frames = [round(n[0] * 300) for n in group]
+        peak = np.array([bands[max(0, k - 6) : k + 27].max(0) for k in frames]) + 1e-5
+        level = 20 * np.log10(np.linalg.norm(peak[:, span], axis=1))
+        good = level > np.median(level) - 40
+        if family == "K":
+            ratio = 20 * np.log10(peak[:, 0] / np.hypot(peak[:, 2], peak[:, 3]))
+            clear = np.array([n[3] >= 0.9 for n in group])
+            good &= ratio >= np.median(ratio[clear] if clear.any() else ratio) - 15
+        kept += [n for n, ok in zip(group, good) if ok]
+    return sorted(kept)
+
+
+def confirm(notes, heard):
+    """Keep a note that is likely enough given whether the detector heard its family."""
+    times = {
+        family: np.array([k / 300 for k, code, _ in heard if FAMILY[code] == family])
+        for family in LIMITS
+    }
+    for note in notes:
+        family = FAMILY[CODES[note[1]]]
+        supported = np.any(abs(times[family] - note[0]) < 0.035)
+        if note[3] >= LIMITS[family][0 if supported else 1]:
+            yield note
+
+
+def score(notes, bpm, offset, duration, title, artist):
+    """Place notes on the 16th grid, keeping the likeliest one per family and slot."""
+    step = 15 / bpm
+    bars = int(np.ceil((duration - offset) / (16 * step)))
+    slots = {}
+    for note in notes:
+        t, key, _, p = note
         i = round((t - offset) / step)
-        if not 0 <= i < 16 * len(s["barStartSec"]) or key not in CODES:
-            continue
-        if (
-            abs(x[max(0, int((t - 0.04) * sr)) : int((t + 0.06) * sr)]).max(initial=0)
-            < 0.015 * ref
-        ):
-            continue
-        code = CODES[key]
-        family = "hat" if code in "HO" else "tom" if code in "TF" else code
-        if (i, family) not in selected or q > selected[i, family][3]:
-            selected[i, family] = (t, key, v, q)
-
-    events = []
-    lanes = [""] * (len(s["barStartSec"]) * 16)
-    for (i, _), (t, k, v, q) in sorted(selected.items()):
-        code = CODES[k]
-        lanes[i] += code
-        events.append(
+        at = i, FAMILY[CODES[key]]
+        if 0 <= i < 16 * bars and offset + i * step <= duration:
+            slots[at] = max(note, slots.get(at, note), key=lambda n: n[3])
+    if not slots:
+        raise ValueError("No drum events on the estimated grid")
+    return {
+        "title": title,
+        "artist": artist,
+        "bpm": bpm,
+        "parts": [f"{i + 1}–{min(i + 4, bars)}마디" for i in range(0, bars, 4)],
+        "levels": [{"name": "킥 · 스네어"}, {"name": "전체 타격"}],
+        "timeSignature": [4, 4],
+        "audioOffsetSec": round(offset, 6),
+        "durationSec": duration,
+        "barStartSec": [round(offset + i * 16 * step, 6) for i in range(bars)],
+        "instruments": INSTRUMENTS,
+        "events": [
             {
                 "bar": i // 16 + 1,
                 "step": i % 16,
-                "code": code,
-                "note": s["instruments"][code],
-                "sourceNote": k,
-                "velocity": v,
-                "confidence": q,
+                "code": CODES[key],
+                "note": INSTRUMENTS[CODES[key]],
+                "sourceNote": key,
+                "velocity": velocity,
+                "confidence": round(p, 5),
                 "timeSec": t,
                 "gridSec": round(offset + i * step, 5),
-                "deltaMs": round(1000 * (t - offset - i * step), 2),
             }
-        )
-    s.update(
-        events=events,
-        model="Dettato Drums / kit",
-        difficulty=None,
-        arrangementType=None,
-    )
-
-    def pack(g):
-        return " ".join(g if g[1] or g[3] else g[::2] if g[2] else g[:1])
-
-    for level, keep in zip(s["levels"], ["KS", "KSHOTFC"]):
-        clean = ["".join(c for c in val if c in keep) for val in lanes]
-        level["bars"] = [
-            [pack(clean[j : j + 4]) for j in range(i, i + 16, 4)]
-            for i in range(0, len(clean), 16)
-        ]
-    return s, sorted(selected.values())
-
-
-def rim_candidates(song, bd):
-    """Recover sharp, mid-frequency rim attacks only in unoccupied shell slots."""
-    n = len(song["barStartSec"]) * 16
-    g = song["audioOffsetSec"] + np.arange(n) * (15 / song["bpm"])
-    j = np.round(g * 300).astype(int)
-    blocked = {
-        (e["bar"] - 1) * 16 + e["step"] for e in song["events"] if e["code"] in "KSTF"
+            for (i, _), (t, key, velocity, p) in sorted(slots.items())
+        ],
     }
-
-    def sample(lo, hi):
-        return bd[np.clip(j[:, None] + np.arange(lo, hi), 0, len(bd) - 1)]
-
-    m = sample(-9, 10).max(1)
-    pre = sample(-21, -10).mean(1)
-    mask = (
-        (m[:, 5] > 20)
-        & (m[:, 3] < 0.8 * m[:, 5])
-        & (m[:, 6] >= 20)
-        & (m[:, 5] > pre[:, 5] * 2)
-        & (m[:, 0] < 20)
-    )
-    for i in np.flatnonzero(mask):
-        i = int(i)
-        if i in blocked or g[i] > song["durationSec"]:
-            continue
-        sig = bd[np.clip(j[i] + np.arange(-10, 11), 0, len(bd) - 1), 5]
-        at = g[i] + (np.argmax(sig[4:] - sig[:-4]) - 8) / 300
-        yield i, (float(at), 37, round(min(92, 40 + 4 * np.sqrt(m[i, 5]))))
-
-
-def fam(k):
-    if k == 36:
-        return "K"
-    if k in (37, 38, 39, 40):
-        return "S"
-    if k in (41, 43, 45, 48):
-        return "T"
-    return "Y"
-
-
-def align_hits(song, rims, lags):
-    """Reproject lag-corrected onsets, keeping each existing family slot unique."""
-    step = 15 / song["bpm"]
-    offset = song["audioOffsetSec"]
-    tempo = mido.bpm2tempo(song["bpm"])
-    size = 16 * len(song["barStartSec"])
-    base = {}
-    clock = []
-    crossing = False
-    for hit in song["events"]:
-        i = (hit["bar"] - 1) * 16 + hit["step"]
-        at = hit["timeSec"] - lags.get(hit["code"], 0)
-        tick = max(0, round(at * 960e6 / tempo))
-        seconds = tick * tempo / 960e6
-        k = hit["note"]
-        base[i, fam(k)] = (seconds, k, hit["velocity"])
-        clock.append((tick, i, k, hit["velocity"]))
-        crossing |= round((seconds - offset) / step) != i
-    for i, (at, k, vel) in rims:
-        base[i, "S"] = (round(at, 5), k, vel)
-        clock.append((max(0, round(at * 960e6 / tempo)), i, k, vel))
-    if not crossing:
-        return base
-    # When any onset crosses a boundary, reproduce the performance MIDI clock
-    # (960 PPQ, 50-tick gates) so that chord members agree on the same instant.
-    elapsed = 0.0
-    last = 0
-    occupied = set(base)
-    result = {}
-    for tick, k, vel, i in sorted(
-        (t + d, k, 0 if d else v, i) for t, i, k, v in clock for d in (0, 50)
-    ):
-        elapsed += mido.tick2second(tick - last, 960, tempo)
-        last = tick
-        if not vel:
-            continue
-        target = round((elapsed - offset) / step)
-        if (
-            not 0 <= target < size
-            or offset + target * step > song["durationSec"]
-            or (target, fam(k)) in occupied
-            or (target, fam(k)) in result
-        ):
-            target = i
-        result[target, fam(k)] = elapsed, k, vel
-    return result
-
-
-def merge(song, b, model_notes, lags):
-    s = deepcopy(song)
-    step = 15 / s["bpm"]
-    offset = s["audioOffsetSec"]
-
-    def slot(t):
-        return round((t - offset) / step)
-
-    base = align_hits(s, rim_candidates(s, b), lags)
-    det = {}
-    for t, k, v, q in model_notes:
-        key = slot(t), fam(k)
-        if offset + key[0] * step > s["durationSec"]:
-            continue
-        if key not in det or det[key][3] < q:
-            det[key] = (t, k, v, q)
-    signals = {
-        "K": b[:, 0],
-        "S": b[:, 3],
-        "T": b[:, 11],
-        "Y": np.hypot(b[:, 9], b[:, 19]),
-    }
-
-    def env(t, f):
-        j = round(t * 300)
-        y = signals[f]
-        start = max(0, j - 12)
-        part = y[start : j + 19]
-        if len(part) < 6:
-            return 0.0, 0.0, 0.0, 0.0
-        d = part[5:] - part[:-5]
-        return (
-            part.max(),
-            d.max(),
-            (np.argmax(d) + start - j + 2) / 300,
-            part[:6].mean(),
-        )
-
-    notes = {}
-    changes = []
-    # Original RMS band values are measured before the final comparison renderer.
-    for key, (t, k, v) in base.items():
-        i, f = key
-        q = det[key][3] if key in det else None
-        nv = v
-        if k in (38, 36):
-            peak, rise, _, _ = env(t, f)
-            ceiling = round(110 * (peak / (210 if f == "K" else 180)) ** 0.75)
-            if key in det:
-                ceiling = round(0.8 * ceiling + 0.2 * det[key][2])
-            elif peak < 85:
-                ceiling = round(0.80 * ceiling)
-            nv = min(v, max(38, ceiling))
-        elif k == 37:
-            nv = min(112, round(v * 1.32))
-        if nv != v:
-            changes.append([i // 16 + 1, i % 16 + 1, "velocity", k, v, nv])
-        notes[key] = (t, k, nv, q)
-    for key, (t, k, v, q) in det.items():
-        i, f = key
-        if key in base or q < 0.8:
-            continue
-        peak, rise, shift, bg = env(t, f)
-        if f == "Y":
-            if peak < 12 or rise < 4 or peak < 2 * bg:
-                continue
-            if any((i, h) in base for h in "ST") and rise < 9:
-                continue
-            k = 46 if k == 46 else 49 if k in (49, 51, 55, 57) else 42
-            nv = min(v, round(25 + 12 * np.sqrt(peak)))
-        elif f == "K":
-            if peak < 55 or rise < 35 or any((i, h) in base for h in "ST"):
-                continue
-            k = 36
-            nv = min(v, round(110 * np.sqrt(peak / 210)))
-        elif f == "S":
-            if peak < 38 or rise < 25 or (i, "T") in base:
-                continue
-            k = 38
-            nv = min(v, round(110 * np.sqrt(peak / 180)))
-        else:
-            continue
-        at = t + float(np.clip(shift, -0.02, 0.02))
-        if slot(at) != i:
-            at = t
-        notes[key] = (at, k, nv, q)
-        changes.append([i // 16 + 1, i % 16 + 1, "add", k, 0, nv])
-    mapping = {36: "K", 37: "S", 38: "S", 41: "F", 42: "H", 46: "O", 48: "T", 49: "C"}
-    events = []
-    lanes = [""] * (len(s["barStartSec"]) * 16)
-    for key, (t, k, v, q) in sorted(notes.items()):
-        i = key[0]
-        code = mapping[k]
-        lanes[i] += code
-        events.append(
-            {
-                "bar": i // 16 + 1,
-                "step": i % 16,
-                "code": code,
-                "note": s["instruments"][code],
-                "sourceNote": k,
-                "velocity": v,
-                "dettatoFamilyScore": q,
-                "origin": "base" if key in base else "dettato",
-                "timeSec": t,
-                "gridSec": round(offset + i * step, 5),
-                "deltaMs": round(1000 * (t - offset - i * step), 2),
-            }
-        )
-    s.update(
-        events=events,
-        model="Selective + Dettato",
-        difficulty=None,
-        arrangementType=None,
-    )
-
-    def pack(g):
-        return " ".join(g if g[1] or g[3] else g[::2] if g[2] else g[:1])
-
-    for level, keep in zip(s["levels"], ["KS", "KSHOTFC"]):
-        clean = ["".join(c for c in val if c in keep) for val in lanes]
-        level["bars"] = [
-            [pack(clean[j : j + 4]) for j in range(i, i + 16, 4)]
-            for i in range(0, len(clean), 16)
-        ]
-    return s, changes

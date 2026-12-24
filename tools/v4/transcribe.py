@@ -10,7 +10,6 @@ from pathlib import Path
 from time import perf_counter
 
 import audio_analysis as audio
-import calibration
 import detection
 import numpy as np
 import soundfile as sf
@@ -73,7 +72,7 @@ def prepare(source, cache, args):
     return report
 
 
-def arrange(source, cache, work, out, title, artist, kit):
+def arrange(source, cache, work, out, title, artist):
     """Only local analytical intermediates cross between the legacy and V4 stages."""
     bands = np.load(cache / "bands.npy", allow_pickle=False)
     with np.load(cache / "dettato/output.npz", allow_pickle=False) as data:
@@ -92,16 +91,15 @@ def arrange(source, cache, work, out, title, artist, kit):
         or abs(len(p) - len(stem) * 50 / rate) > 2
     ):
         raise ValueError("Analysis time bases do not match")
-    score = detection.transcribe(source, bands, p, v, stem, title, artist)
-    print(f"{score['bpm']:g} BPM - {len(score['barStartSec'])} bars - 4/4", flush=True)
-    predicted, notes = fusion.model_hits(score, stem, rate, p, v)
-    lag = calibration.lags(score, stem, kit)
-    combined, changes = fusion.merge(score, bands, notes, lag)
+    notes = fusion.screen(fusion.decode(p, v), bands)
+    bpm, offset = detection.locate(source, stem, notes, p)
+    meta = (bpm, offset, len(stem) / rate, title, artist)
+    predicted = fusion.score([n for n in notes if n[3] >= 0.5], *meta)
+    combined = fusion.score(fusion.confirm(notes, detection.detect(bands)), *meta)
+    print(f"{bpm:g} BPM - {len(combined['barStartSec'])} bars - 4/4", flush=True)
     solo, edits = levels.solo(combined, predicted)
-    write(work / "detected.json", score)
     write(work / "pretrained/song.json", predicted)
     write(work / "fusion/conservative-song.json", combined)
-    write(work / "fusion/changes.json", changes)
     write(work / "solo.json", solo)
     write(work / "solo-edits.json", edits)
     for grade in GRADES:
@@ -109,15 +107,12 @@ def arrange(source, cache, work, out, title, artist, kit):
     # V4 uses relative RMS. Keep the PCM24 stem and avoid another audio encode.
     Song(work / "v3", work, cache / "drums.wav", out, analysis=cache).run()
     return {
-        "bpm": score["bpm"],
-        "bars": len(score["barStartSec"]),
-        "audioOffsetSec": score["audioOffsetSec"],
-        "detected": len(score["events"]),
+        "bpm": bpm,
+        "bars": len(combined["barStartSec"]),
+        "audioOffsetSec": combined["audioOffsetSec"],
         "dettato": len(predicted["events"]),
         "fused": len(combined["events"]),
         "solo": len(solo["events"]),
-        "lagSeconds": lag,
-        "calibration": "local GM" if kit else "median",
         "hits": {g: len(load(out / g / "song.json")["events"]) for g in GRADES},
     }
 
@@ -136,9 +131,6 @@ def run(args):
         raise ValueError("Empty title or artist")
     if args.threads < 1:
         raise ValueError("threads must be positive")
-    kit = args.kit
-    if kit is not None and not kit.is_file():
-        raise FileNotFoundError(kit)
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent, prefix="drumly-job-") as temp:
         stage = Path(temp)
@@ -149,7 +141,7 @@ def run(args):
         reused = analysis.exists()
         report = prepare(source, analysis, args)
         prepared = perf_counter()
-        summary = arrange(source, analysis, work, result, title, artist, kit)
+        summary = arrange(source, analysis, work, result, title, artist)
         summary.update(
             sourceSha256=report["sourceSha256"],
             cacheReused=reused,
@@ -171,9 +163,6 @@ def run(args):
 
 
 def parser():
-    default_kit = (
-        Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32/drivers/gm.dls"
-    )
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("source", type=Path, help="Local MP3, WAV or FLAC")
     p.add_argument("--title", help="Defaults to the file name without extension")
@@ -203,18 +192,6 @@ def parser():
         "--keep-work",
         action="store_true",
         help="Keep intermediate transcriptions under work/",
-    )
-    kits = p.add_mutually_exclusive_group()
-    kits.add_argument("--kit", type=Path, help="Local Windows GM DLS calibration file")
-    kits.add_argument(
-        "--portable",
-        action="store_const",
-        dest="kit",
-        const=None,
-        help="Use median attack calibration",
-    )
-    p.set_defaults(
-        kit=default_kit if os.name == "nt" and default_kit.is_file() else None
     )
     return p
 
