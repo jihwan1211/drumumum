@@ -22,11 +22,7 @@ export default function HelpView() {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
-      <button
-        type="button"
-        className="guide"
-        onClick={() => dialog.current?.showModal()}
-      >
+      <button type="button" onClick={() => dialog.current?.showModal()}>
         <BookOpen />
         악보 읽는 법
       </button>

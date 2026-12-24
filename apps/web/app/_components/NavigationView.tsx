@@ -13,7 +13,7 @@ export default function NavigationView({
 }) {
   return (
     <header>
-      <nav className="wrap" aria-label="주 메뉴">
+      <nav aria-label="주 메뉴">
         <Link className="logo" href="/" aria-label="Drumly 홈">
           <AudioLines size={34} strokeWidth={3} />
           Drumly
@@ -38,10 +38,10 @@ export default function NavigationView({
         >
           악보 뷰어
         </Link>
-        <Link href="/fills" id="fill" aria-current={fills ? "page" : undefined}>
+        <Link href="/fills" aria-current={fills ? "page" : undefined}>
           필인 연습
         </Link>
-        {children ?? <HelpView />}
+        <div className="nav-tools">{children ?? <HelpView />}</div>
       </nav>
     </header>
   );

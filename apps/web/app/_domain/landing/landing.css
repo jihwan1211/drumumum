@@ -9,8 +9,6 @@
   button,
   strong,
   small,
-  nav,
-  header,
   h2 {
     all: revert;
     box-sizing: border-box;
@@ -64,7 +62,7 @@
   a:hover {
     color: var(--blue);
   }
-  :where(svg:not(#waves, .logo svg)) {
+  :where(svg:not(#waves)) {
     width: 20px;
     height: 20px;
     fill: none;
@@ -77,9 +75,6 @@
     width: min(1120px, 88%);
     margin: auto;
   }
-  nav,
-  nav button,
-  .logo,
   .row,
   .tags,
   form,
@@ -89,32 +84,8 @@
     display: flex;
     align-items: center;
   }
-  nav {
-    height: 74px;
-    gap: 36px;
-    font-size: 15px;
-    color: #414c5c;
-  }
-  nav button,
-  .logo {
-    gap: 7px;
-  }
-  .logo {
-    font:
-      800 29px Arial,
-      sans-serif;
-    color: #131b29;
-    letter-spacing: -1.5px;
-    margin-right: auto;
-  }
-  .logo svg,
   #reset {
     color: var(--blue);
-  }
-  #saved {
-    padding: 10px 15px;
-    background: #f2f5f8;
-    border-radius: 12px;
   }
   .hero {
     position: relative;
@@ -395,25 +366,6 @@
     }
   }
   @media (max-width: 720px) {
-    nav {
-      height: 62px;
-      gap: 15px;
-      font-size: 13px;
-    }
-    .logo {
-      font-size: 23px;
-      gap: 4px;
-    }
-    .logo svg {
-      width: 26px;
-    }
-    #browse,
-    nav button svg {
-      display: none;
-    }
-    #saved {
-      padding: 9px;
-    }
     .hero {
       padding: 60px 0 56px;
     }
@@ -465,52 +417,6 @@
       font-size: 12px;
     }
   }
-  #fill {
-    color: var(--blue);
-  }
-  @media (max-width: 520px) {
-    header nav.wrap {
-      gap: 10px;
-      width: 94%;
-      white-space: nowrap;
-    }
-    #saved {
-      font-size: 0;
-      gap: 0;
-      padding: 6px;
-    }
-    #saved svg {
-      display: block;
-    }
-  }
-  @media (max-width: 350px) {
-    #metro {
-      font-size: 0;
-      gap: 0;
-    }
-    #metro svg {
-      display: block;
-    }
-  }
-  @media (max-width: 380px) {
-    header nav.wrap {
-      width: 95%;
-      gap: 8px;
-      font-size: 12px;
-    }
-  }
-
-  nav.wrap {
-    padding: 0;
-    max-width: none;
-  }
-  nav a.logo {
-    font-weight: 800;
-    margin-right: auto;
-  }
-  nav button {
-    display: flex;
-  }
   #cards article {
     min-width: 0;
   }
@@ -528,6 +434,12 @@
   }
 }
 
+#saved {
+  background: #f2f5f8;
+}
+#saved:hover {
+  background: #e6ebf1;
+}
 .landing .meta {
   gap: 5px;
   flex-wrap: wrap;
