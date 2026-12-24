@@ -122,10 +122,13 @@ def tempo(raw):
     def pulse(rate):
         return sum(strength(c, rate / 60) for c in "KS")
 
-    sub = max(range(280, 721), key=pulse)
+    sub = float(max(np.arange(5600, 14401) / 20, key=pulse))
     candidates = []
     for div in [2, 8 / 3, 3, 4, 6, 8]:
         bpm = sub / div
+        # A wider snap drifts onto the wrong 16th in long songs.
+        if abs(bpm - round(bpm)) < 0.02:
+            bpm = round(bpm, 0)
         if not 60 <= bpm <= 205:
             continue
         beat = 60 / bpm

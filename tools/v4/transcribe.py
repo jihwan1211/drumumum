@@ -93,7 +93,7 @@ def arrange(source, cache, work, out, title, artist, kit):
     ):
         raise ValueError("Analysis time bases do not match")
     score = detection.transcribe(source, bands, p, len(stem) / rate, title, artist)
-    print(f"{score['bpm']:g} BPM • {len(score['barStartSec'])} bars • 4/4", flush=True)
+    print(f"{score['bpm']:g} BPM - {len(score['barStartSec'])} bars - 4/4", flush=True)
     predicted, notes = fusion.model_hits(score, stem, rate, p, v)
     lag = calibration.lags(score, stem, kit)
     combined, changes = fusion.merge(score, bands, notes, lag)
@@ -220,6 +220,7 @@ def parser():
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="backslashreplace")
     args = parser().parse_args()
     try:
         run(args)

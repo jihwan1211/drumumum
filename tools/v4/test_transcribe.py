@@ -19,6 +19,21 @@ class Timing(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "kick and snare"):
             tempo([])
 
+    def test_tempo_and_downbeat_for_whole_and_fractional_bpm(self):
+        pattern = [(0, "K", 3), (4, "S", 2), (8, "K", 2), (10, "K", 2), (12, "S", 2)]
+        for expected in (74.1, 98, 121.7, 133.7, 137, 142.9):
+            step = 15 / expected
+            raw = [
+                (round((0.5 + (bar * 16 + i) * step) * 300), code, strength)
+                for bar in range(int(240 / (16 * step)))
+                for i, code, strength in pattern
+            ]
+            with self.subTest(bpm=expected):
+                _, bpm, meter, offset = tempo(raw)
+                self.assertAlmostEqual(bpm, expected, delta=0.02)
+                self.assertEqual(meter, 4)
+                self.assertAlmostEqual(offset, 0.5, delta=0.03)
+
     def test_confidence_threshold_and_local_maximum(self):
         p = np.zeros((8, 61))
         p[2:5, 9] = [0.45, 0.81, 0.65]
