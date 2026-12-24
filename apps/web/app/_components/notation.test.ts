@@ -5,6 +5,7 @@ import { JSDOM } from "jsdom";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import BeatView from "./BeatView";
+import HelpView from "./HelpView";
 import ScoreView from "./ScoreView";
 
 test("V4 표현과 32분음표를 같은 마디의 인쇄 및 모바일 오선에만 표시한다", () => {
@@ -60,6 +61,24 @@ test("V4 표현과 32분음표를 같은 마디의 인쇄 및 모바일 오선�
     assert.equal(doc.querySelectorAll(mode + " .hand").length, 0);
   }
   assert.doesNotMatch(html, /NaN|Infinity/);
+});
+
+test("라이드는 맨 윗줄에 덧줄 없는 ×로 그리고 도움말에서 설명한다", () => {
+  const cymbal = (value: string) => {
+    const html = renderToStaticMarkup(
+      createElement(BeatView, { width: 83, start: 17, value }),
+    );
+    const head = new JSDOM(
+      "<svg>" + html + "</svg>",
+    ).window.document.querySelector("path[d^='M-4 -4']")?.parentElement;
+    return {
+      y: head?.getAttribute("transform")?.match(/ ([\d.]+)\)/)?.[1],
+      strokes: head?.querySelectorAll("path").length,
+    };
+  };
+  assert.deepEqual(cymbal("D"), { y: "44.5", strokes: 1 });
+  assert.deepEqual(cymbal("C"), { y: "31", strokes: 2 });
+  assert.match(renderToStaticMarkup(createElement(HelpView)), /라이드/);
 });
 
 test("32분음표 뒤 빈칸은 묶어 쓰고 박 앞의 32분쉼표는 세 갈래로 그린다", () => {

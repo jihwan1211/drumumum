@@ -26,7 +26,7 @@ export default function HeadView({
           stroke="currentColor"
           strokeWidth="1.55"
         />
-      ) : "CHO".includes(code) ? (
+      ) : "CDHO".includes(code) ? (
         <>
           <path
             d="M-4 -4L4 4M4 -4L-4 4"

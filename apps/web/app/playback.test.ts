@@ -106,6 +106,22 @@ test("공개 악보의 32분음표, 동시 타격, 림과 강약을 보존한다
   );
 });
 
+test("라이드는 하이햇과 크래시 사이의 음량으로 한 번만 울린다", () => {
+  const cymbal = (code: "H" | "D" | "C", note: number): Hit => ({
+    ...hit(0, 100),
+    code,
+    articulation: code,
+    note,
+  });
+  const gain = (event: Hit) => {
+    const { gains } = trace({ events: [event] }, 0.5);
+    assert.equal(gains.length, 1);
+    return gains[0];
+  };
+  const ride = gain(cymbal("D", 51));
+  assert.ok(gain(cymbal("H", 42)) < ride && ride < gain(cymbal("C", 49)));
+});
+
 test("둘째 마디만 반복해도 마지막 32분음표와 첫 타의 간격을 유지한다", () => {
   const events = [
     hit(0, 64),

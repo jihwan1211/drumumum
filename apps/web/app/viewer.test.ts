@@ -208,7 +208,7 @@ test("도움말은 악보 읽는 법과 범례만 제공한다", () => {
   const root = createRoot(container);
   act(() => root.render(createElement(HelpView)));
   assert.equal(container.querySelector("button")?.textContent, "악보 읽는 법");
-  assert.equal(container.querySelectorAll("dialog .legend svg").length, 8);
+  assert.equal(container.querySelectorAll("dialog .legend svg").length, 9);
   assert.doesNotMatch(container.textContent ?? "", /채보 기준/);
   act(() => root.unmount());
 });

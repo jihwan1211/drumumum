@@ -10,6 +10,7 @@ export const gmNotes = {
   O: 46,
   T: 48,
   C: 49,
+  D: 51,
 } as const;
 // Stored positions count sixteenths. Schema 2 also accepts the halfway point.
 export const step = z.number().min(0).max(15.5).multipleOf(0.5);
@@ -21,8 +22,8 @@ export const hit = z
   .strictObject({
     bar: z.int().positive(),
     step,
-    code: z.enum(["K", "S", "F", "H", "O", "T", "C"]),
-    articulation: z.enum(["K", "R", "S", "F", "H", "O", "T", "C"]),
+    code: z.enum(["K", "S", "F", "H", "O", "T", "C", "D"]),
+    articulation: z.enum(["K", "R", "S", "F", "H", "O", "T", "C", "D"]),
     note: z.int(),
     velocity: z.int().min(1).max(127),
     accent: z.boolean().optional(),
@@ -81,12 +82,13 @@ export const score = z
         a.events.every(
           (e) =>
             Number.isInteger(e.step) &&
+            e.code !== "D" &&
             e.accent === undefined &&
             e.ghost === undefined &&
             e.dynamic === undefined,
         ),
       ),
-    "V3 악보에는 32분음표나 표현 정보를 사용할 수 없습니다",
+    "V3 악보에는 32분음표, 표현 정보, 라이드를 사용할 수 없습니다",
   )
   .refine(
     (s) => s.parts.length === Math.ceil(s.barCount / 4),

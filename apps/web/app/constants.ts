@@ -5,6 +5,7 @@ export const STAFF_LINE_YS = [44.5, 53.5, 62.5, 71.5, 80.5];
 
 export const positions = {
   C: 31,
+  D: 44.5,
   H: 40,
   O: 40,
   T: 53.5,

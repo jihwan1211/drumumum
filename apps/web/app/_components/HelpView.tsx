@@ -10,6 +10,7 @@ const names: Record<DrumCode, string> = {
   H: "닫힌 하이햇",
   O: "열린 하이햇",
   C: "크래시",
+  D: "라이드",
   S: "스네어",
   G: "고스트 노트",
   T: "하이 탐",

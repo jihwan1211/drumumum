@@ -8,6 +8,7 @@ const lengths: Partial<Record<Sound, number>> = {
   H: 0.055,
   O: 0.24,
   C: 0.65,
+  D: 0.4,
   K: 0.23,
   T: 0.19,
   F: 0.28,
@@ -17,6 +18,7 @@ const levels: Partial<Record<Sound, number>> = {
   K: 0.78,
   G: 0.07,
   H: 0.14,
+  D: 0.25,
   T: 0.48,
   F: 0.48,
   M: 0.2,
@@ -63,5 +65,19 @@ export function scheduleSound(
     }
     src.connect(filter).connect(gain);
     src.start(t);
+    if (c === "D") {
+      // Two clashing tones make the stick ping that the other cymbals lack.
+      const ping = ctx.createGain();
+      ping.gain.value = 0.1;
+      ping.connect(gain);
+      for (const hz of [2960, 4370]) {
+        const osc = ctx.createOscillator();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(hz, t);
+        osc.connect(ping);
+        osc.start(t);
+        osc.stop(t + length);
+      }
+    }
   }
 }

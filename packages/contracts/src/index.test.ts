@@ -13,6 +13,30 @@ it("사이드스틱의 스네어 표기와 MIDI 번호를 구분한다", () => {
   expect(hit.parse(sideStick)).toEqual(sideStick);
   expect(hit.safeParse({ ...sideStick, note: 38 }).success).toBe(false);
 });
+it("라이드는 V4 악보에만 쓰고 크래시와 다른 MIDI 번호를 가진다", () => {
+  const ride = { ...sideStick, code: "D", articulation: "D", note: 51 };
+  expect(hit.parse(ride)).toEqual(ride);
+  expect(hit.safeParse({ ...ride, note: 49 }).success).toBe(false);
+  expect(hit.safeParse({ ...ride, code: "C" }).success).toBe(false);
+  const data = {
+    schemaVersion: 2,
+    songId: "test",
+    revision: 1,
+    title: "Test",
+    artist: "A",
+    timeSignature: [4, 4],
+    bpm: 120,
+    barCount: 1,
+    parts: ["A"],
+    arrangements: ["beginner", "middle", "advanced"].map((difficulty) => ({
+      arrangementType: "solo-kit",
+      difficulty,
+      events: [ride],
+    })),
+  };
+  expect(score.safeParse(data).success).toBe(true);
+  expect(score.safeParse({ ...data, schemaVersion: 1 }).success).toBe(false);
+});
 it.each([
   { bar: 0 },
   { step: -1 },
