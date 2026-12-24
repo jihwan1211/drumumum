@@ -5,7 +5,7 @@ export const metadata = { title: "필인 연습 | Drumly" };
 export default function Page() {
   return (
     <>
-      <NavigationView fills />
+      <NavigationView current="fills" />
       <FillsController practice={practice} />
     </>
   );

@@ -30,7 +30,7 @@ export default function ScoreViewerController({ song }: { song: Song }) {
         <button type="button" onClick={retry}>
           다시 시도
         </button>
-        <a href="/#library">악보 목록으로</a>
+        <a href="/">악보 목록으로</a>
       </main>
     );
   if (!loaded)

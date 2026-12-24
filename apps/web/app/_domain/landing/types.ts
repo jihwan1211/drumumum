@@ -1,3 +1,5 @@
+import type { catalog } from "@drumrumrum/contracts/api";
+
 export interface Track {
   title: string;
   artist: string;
@@ -5,3 +7,4 @@ export interface Track {
   level: string;
   cover: number;
 }
+export type CatalogSong = ReturnType<typeof catalog.parse>["items"][number];

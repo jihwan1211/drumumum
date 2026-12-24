@@ -175,7 +175,7 @@
   .tags button:hover {
     text-decoration: underline;
   }
-  #library {
+  .library {
     padding: 59px 0 90px;
     min-height: 520px;
   }
@@ -183,7 +183,8 @@
     justify-content: space-between;
     gap: 14px;
   }
-  h2 {
+  h2,
+  .row h1 {
     font-size: 29px;
     letter-spacing: -0.05em;
     line-height: 1.35;
@@ -391,10 +392,11 @@
       font-size: 12px;
       gap: 12px;
     }
-    #library {
+    .library {
       padding: 38px 0;
     }
-    h2 {
+    h2,
+    .row h1 {
       font-size: 23px;
     }
     #filters {
@@ -434,12 +436,6 @@
   }
 }
 
-#saved {
-  background: #f2f5f8;
-}
-#saved:hover {
-  background: #e6ebf1;
-}
 .landing .meta {
   gap: 5px;
   flex-wrap: wrap;

@@ -71,7 +71,8 @@ try {
   await page.locator("#filters").getByText("초급").click();
   await page.locator('.song[href*="difficulty=beginner"]').waitFor();
   await page.locator(".mark").first().click();
-  await page.getByRole("button", { name: "내 악보함" }).click();
+  await page.getByRole("link", { name: "내 악보함" }).click();
+  await page.waitForURL("**/saved");
   await page.getByRole("heading", { name: "내 악보함" }).waitFor();
   await page.locator(".song").waitFor();
   assert.equal(await page.locator(".song").count(), 1);
@@ -81,7 +82,7 @@ try {
   await page.getByRole("button", { name: "메트로놈 시작" }).click();
   await page.locator(".beats .on").waitFor();
   await page.keyboard.press("Escape");
-  await page.getByRole("link", { name: "악보 탐색" }).click();
+  await page.getByRole("link", { name: "Drumly 홈" }).click();
   await page.getByRole("heading", { name: "전체 악보" }).waitFor();
   await page.locator(".song").click();
   await page.getByRole("heading", { name: demo.title }).waitFor();
