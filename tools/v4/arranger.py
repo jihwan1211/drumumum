@@ -473,8 +473,6 @@ class Song:
             if i >= 2 and all("K" in v for v in g[i - 2 : i + 1]):
                 j = min(range(i - 2, i + 1), key=lambda j: (j % 4 == 0, g[j]["K"]))
                 del g[j]["K"]
-            if "O" in g[i] and not any("H" in r for r in g[i + 1 : i + 5]):
-                g[i]["H"] = min(77, g[i].pop("O"))
         notes = {
             i: r
             for i, r in enumerate(g)

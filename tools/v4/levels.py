@@ -5,130 +5,42 @@ from collections import Counter
 from copy import deepcopy
 
 
-def solo(song, det):
-    """Resolve timing disagreements and simultaneous limbs before grading."""
+def solo(song):
+    """Drop doubtful layers and resolve simultaneous limbs before grading."""
     n = len(song["barStartSec"]) * 16
-
-    def lanes(data):
-        a = [{} for _ in range(n)]
-        for e in data["events"]:
-            i = (e["bar"] - 1) * 16 + e["step"]
-            c = "R" if e.get("sourceNote") == 37 else e["code"]
-            a[i][c] = e["velocity"]
-        return a
-
-    src = lanes(song)
-    d = lanes(det)
-    a = [r.copy() for r in src]
+    a = [{} for _ in range(n)]
+    sure = [set() for _ in range(n)]
+    for e in song["events"]:
+        i = (e["bar"] - 1) * 16 + e["step"]
+        c = "R" if e["sourceNote"] == 37 else e["code"]
+        a[i][c] = e["velocity"]
+        if e["confidence"] >= 0.5:
+            sure[i].add(c)
+    kicks = [sum("K" in r for r in a[i // 16 * 16 :][:16]) for i in range(n)]
     changes = []
 
-    def change(i, c, to, reason, val=None):
-        v = a[i].pop(c, None)
-        if to:
-            a[i][to] = val if val is not None else v
-        changes.append([i // 16 + 1, i % 16 + 1, c or "-", to or "-", reason])
+    def drop(i, c, reason):
+        del a[i][c]
+        changes.append([i // 16 + 1, i % 16 + 1, c, "-", reason])
 
-    def cnt(i, code):
-        return sum(
-            not set(row).isdisjoint(code)
-            for row in src[i // 16 * 16 : i // 16 * 16 + 16]
-        )
-
-    def around(i):
-        return [j for j in range(max(0, i - 2), min(n, i + 3)) if j != i]
-
-    # Detect systematic 1/16 bass-attack lag independently within each bar.
-    for start in range(0, n, 16):
-        aligned = [
-            i
-            for i in range(start, start + 16, 4)
-            if "K" in d[i] and "K" not in d[i + 1] and "K" in src[i + 1]
-        ]
-        if len(aligned) >= 2:
-            for i in aligned:
-                v = a[i + 1].pop("K")
-                reason = "중복 킥" if "K" in a[i] else "정박 킥 위치"
-                a[i]["K"] = max(v, a[i].get("K", 0))
-                changes.append(
-                    [i // 16 + 1, i % 16 + 2, "K", "K@" + str(i % 16 + 1), reason]
-                )
     for i, r in enumerate(a):
-        on = i % 4 == 0
-        back = i % 8 == 4
-        if "K" in r and i >= 2 and "K" in a[i - 1] and "K" in a[i - 2]:
-            j = min(
-                range(i - 2, i + 1), key=lambda j: ("K" in d[j], j % 4 == 0, a[j]["K"])
-            )
-            change(j, "K", "", "연속 킥 간격")
-        for c in "FT":
-            if c not in r or set(d[i]) & set("FT"):
-                continue
-            if set(r) & set("SR") or ("K" in r and on and cnt(i, "K") >= 3):
-                change(i, c, "", "저역 중복 후보")
+        on_beat = i % 4 == 0 and i % 8 != 4
         if (
             "S" in r
-            and not set(d[i]) & set("SR")
-            and not back
+            and "S" not in sure[i]
             and "K" in r
             and r["S"] < 82
-            and on
-            and cnt(i, "K") >= 3
+            and on_beat
+            and kicks[i] >= 3
         ):
-            change(i, "S", "", "킥과 겹친 약한 스네어")
-        if (
-            "S" in r
-            and r["S"] < 46
-            and not back
-            and "S" not in d[i]
-            and not any("S" in src[j] for j in around(i))
-        ):
-            change(i, "S", "", "고립된 약음")
-        # Keep backbeat and melodic fills ahead of incidental cymbal layers.
-        if "O" in r and (
-            (on and not (i % 16 == 12 and "O" in d[i]))
-            or not any(set(src[j]) & set("HO") for j in range(i + 1, min(i + 5, n)))
-        ):
-            change(i, "O", "H", "하이햇 지속 정리", min(88, r["O"]))
-        if (
-            "C" in r
-            and "C" not in d[i]
-            and (not on or any("C" in a[j] for j in range(max(0, i - 4), i)))
-        ):
-            change(i, "C", "O" if i % 4 == 2 else "H", "연속 심벌 정리", 74)
-        if (
-            on
-            and cnt(i, "HOC") >= 2
-            and not set(r) & set("HOCFT")
-            and set(d[i]) & set("HO")
-            and set(r) & set("KS")
-        ):
-            change(i, "", "H", "정박 하이햇 연결", 69)
-        if (
-            i % 4 == 0
-            and "C" in d[i]
-            and "K" in r
-            and i % 16 == 0
-            and "C" not in r
-            and cnt(i, "HOC") >= 2
-        ):
-            change(
-                i, next((k for k in "HO" if k in r), ""), "C", "마디 첫 박 크래시", 94
-            )
+            drop(i, "S", "킥과 겹친 약한 스네어")
         if (
             "H" in r
+            and "H" not in sure[i]
             and i % 2
-            and not set(d[i]) & set("HO")
             and (set(r) & set("SFT") or r["H"] < 75)
         ):
-            change(i, "H", "", "약한 하이햇 겹침")
-        if (
-            not set(r) & set("SRTF")
-            and "F" in src[i]
-            and "K" in r
-            and back
-            and set(d[i]) & set("SR")
-        ):
-            change(i, "", "S", "백비트 복원", 86)
+            drop(i, "H", "약한 하이햇 겹침")
 
     # In any two adjacent 16th slots per hand, allow a single stroke at this tempo.
     def hands(i):
@@ -137,24 +49,21 @@ def solo(song, det):
     def priority(j, c):
         return (
             {"S": 10, "R": 9, "T": 8, "F": 7, "C": 6, "H": 3, "O": 4}[c]
-            + (2 if c in d[j] else 0)
+            + (2 if c in sure[j] else 0)
             + (1 if j % 4 == 0 else 0)
             + a[j][c] / 128
         )
 
     for i in range(n):
         while len(hands(i)) > 2:
-            change(i, min(hands(i), key=lambda c: priority(i, c)), "", "두 손 한도")
+            drop(i, min(hands(i), key=lambda c: priority(i, c)), "두 손 한도")
         if i:
             while len(hands(i - 1)) + len(hands(i)) > 2:
                 j, c = min(
                     ((j, c) for j in [i - 1, i] if len(hands(j)) > 1 for c in hands(j)),
                     key=lambda p: priority(*p),
                 )
-                change(j, c, "", "교대 타격 여유")
-    for i, r in enumerate(a):
-        if "O" in r and not any("H" in a[j] for j in range(i + 1, min(n, i + 5))):
-            change(i, "O", "H", "하이햇 닫기 확보", min(r["O"], 78))
+                drop(j, c, "교대 타격 여유")
     return score(song, a, None), changes
 
 
@@ -331,8 +240,6 @@ def grade(song, level):
                 budget -= 1
                 used[b // 16] += 1
     for i, r in enumerate(a):
-        if "O" in r and not any("H" in q for q in a[i + 1 : i + 5]):
-            r["H"] = r.pop("O")
         if (
             level == "beginner"
             and i >= 6

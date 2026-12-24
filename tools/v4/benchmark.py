@@ -21,6 +21,8 @@ FAMILIES = {
     "tom": ("TF", "HIT HFT MHT LFT"),
     "cymbal": ("C", "CRC CHC SPC RDC RDB"),
 }
+# Reported next to the families but left out of the mean, which counts all hi-hats once.
+DETAIL = {"open hat": ("O", "OHH")}
 # The score format holds steady straight 4/4 only. These swing, use triplets or drift.
 OUT_OF_SCOPE = "BebopJazz CoolJazz FreeJazz FusionJazz ModalJazz Reggae Rockabilly SwingJazz"
 HOLDOUT = "Beatles Britpop FunkJazz Gospel Hendrix Shadows"
@@ -58,7 +60,7 @@ def matches(truth, found):
 
 def compare(annotations, events, time):
     result = {}
-    for family, (codes, labels) in FAMILIES.items():
+    for family, (codes, labels) in {**FAMILIES, **DETAIL}.items():
         truth = [float(t) for t, label in annotations if label in labels.split()]
         found = [e[time] for e in events if e["code"] in codes]
         result[family] = (matches(truth, found), len(found), len(truth))
@@ -131,7 +133,7 @@ def scores(reports, stage):
             for key, value in zip(("hit", "found", "truth"), counts):
                 total[family, key] += value
     result = {}
-    for family in FAMILIES:
+    for family in [*FAMILIES, *DETAIL]:
         hit, found, truth = (total[family, key] for key in ("hit", "found", "truth"))
         result[family] = (2 * hit / max(1, found + truth), hit, found, truth)
     return result
@@ -151,10 +153,10 @@ def print_report(reports):
         for r in group:
             if "error" in r:
                 print(f"  {r['name']:24} {r['error']}")
-        print("  stage      mean F1  " + "".join(f"{f:>24}" for f in FAMILIES))
+        print("  stage      mean F1  " + "".join(f"{f:>24}" for f in [*FAMILIES, *DETAIL]))
         for stage in STAGES:
             s = scores(group, stage)
-            mean = np.mean([v[0] for v in s.values()])
+            mean = np.mean([s[family][0] for family in FAMILIES])
             cells = "".join(
                 f"{f'{f1:.3f} ({hit}/{found}/{truth})':>24}" for f1, hit, found, truth in s.values()
             )

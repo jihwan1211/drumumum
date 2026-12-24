@@ -97,7 +97,7 @@ def arrange(source, cache, work, out, title, artist):
     predicted = fusion.score([n for n in notes if n[3] >= 0.5], *meta)
     combined = fusion.score(fusion.confirm(notes, detection.detect(bands)), *meta)
     print(f"{bpm:g} BPM - {len(combined['barStartSec'])} bars - 4/4", flush=True)
-    solo, edits = levels.solo(combined, predicted)
+    solo, edits = levels.solo(combined)
     write(work / "pretrained/song.json", predicted)
     write(work / "fusion/conservative-song.json", combined)
     write(work / "solo.json", solo)
