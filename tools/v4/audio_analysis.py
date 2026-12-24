@@ -10,6 +10,8 @@ import soundfile as sf
 from scipy.signal import resample_poly
 
 RATE = 44100
+# Raise when the files of an analysis change, so that older caches are refused.
+FORMAT = 2
 DEMUCS_SHA = "8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4"
 DETTATO_SHA = "3bb7679ab3993c4093d3076c682b14ffff0814fd1c66c57f5aec5214762e8e06"
 
@@ -39,6 +41,7 @@ def read_mix(path: Path):
 
 
 def separate(mix, checkpoint, threads):
+    """Return the drum stem and the stem of other instruments at the same gain."""
     import io
 
     import torch
@@ -52,7 +55,7 @@ def separate(mix, checkpoint, threads):
     model = load_model(
         torch.load(io.BytesIO(checkpoint), map_location="cpu", weights_only=False)
     ).eval()
-    if model.samplerate != RATE or "drums" not in model.sources:
+    if model.samplerate != RATE or not {"drums", "other"} <= set(model.sources):
         raise ValueError("Expected the stereo 44.1 kHz Demucs drum model")
     x = torch.from_numpy(mix.T.copy())
     ref = x.mean(0)
@@ -64,15 +67,14 @@ def separate(mix, checkpoint, threads):
             shifts=1,
             overlap=0.25,
         )
-        drums = (
-            (out[0, model.sources.index("drums")] * ref.std() + ref.mean())
-            .T.contiguous()
-            .numpy()
+        drums, other = (
+            (out[0, model.sources.index(name)] * ref.std() + ref.mean()).T.contiguous().numpy()
+            for name in ("drums", "other")
         )
     peak = float(abs(drums).max())
     if not np.isfinite(peak) or peak < 1e-7 or drums.shape != mix.shape:
         raise ValueError("Demucs could not isolate a usable drum track")
-    return drums * (0.96 / peak)
+    return drums * (0.96 / peak), other * (0.96 / peak)
 
 
 def energies(stem):
@@ -140,7 +142,7 @@ def analyze(source: Path, demucs: Path, dettato: Path, dest: Path, threads: int)
     dest.mkdir(parents=True)
     print("Demucs - CPU", flush=True)
     start = perf_counter()
-    stem = separate(mix, checkpoint, threads)
+    stem, other = separate(mix, checkpoint, threads)
     del mix, checkpoint
     sf.write(dest / "drums.wav", stem, RATE, subtype="PCM_24")
     stem = sf.read(dest / "drums.wav", dtype="float32")[0]
@@ -148,9 +150,11 @@ def analyze(source: Path, demucs: Path, dettato: Path, dest: Path, threads: int)
     print(f"Demucs {separated - start:.1f}s - stereo analysis + Dettato", flush=True)
     np.save(dest / "bands.npy", energies(stem))
     p, v = infer(stem, model, threads)
+    wide_p, wide_v = infer(stem + other, model, threads)
     (dest / "dettato").mkdir()
-    np.savez(dest / "dettato/output.npz", p=p, v=v)
+    np.savez(dest / "dettato/output.npz", p=p, v=v, wide_p=wide_p, wide_v=wide_v)
     report = {
+        "format": FORMAT,
         "sourceSha256": source_hash,
         "frames": len(stem),
         "sampleRate": RATE,

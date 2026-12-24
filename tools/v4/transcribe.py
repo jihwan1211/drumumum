@@ -49,13 +49,14 @@ def move(source, target):
 def validate_cache(cache, source):
     report = load(cache / "analysis.json")
     if (
-        report["sourceSha256"] != audio.digest(source)
+        report.get("format") != audio.FORMAT
+        or report["sourceSha256"] != audio.digest(source)
         or report["sampleRate"] != audio.RATE
         or report["demucs"] != audio.DEMUCS_SHA
         or report["dettato"] != audio.DETTATO_SHA
     ):
         raise ValueError(
-            "Cache does not match the source or models. Choose a new cache directory"
+            "Cache does not match the source, models or format. Choose a new cache directory"
         )
     for name in CACHE_FILES:
         if audio.digest(cache / name) != report["files"][name]:
@@ -87,14 +88,14 @@ def arrange(source, cache, work, out, title, artist):
     """Only local analytical intermediates cross between the legacy and V4 stages."""
     bands = np.load(cache / "bands.npy", allow_pickle=False)
     with np.load(cache / "dettato/output.npz", allow_pickle=False) as data:
-        p, v = data["p"], data["v"]
+        p, v, wide_p, wide_v = (data[k] for k in ("p", "v", "wide_p", "wide_v"))
     stem, rate = sf.read(cache / "drums.wav", dtype="float32", always_2d=True)
     if (
         rate != audio.RATE
         or stem.shape[1] != 2
         or p.ndim != 2
         or p.shape[1] != 61
-        or p.shape != v.shape
+        or len({x.shape for x in (p, v, wide_p, wide_v)}) > 1
     ):
         raise ValueError("Unexpected analysis format")
     if (
@@ -105,7 +106,8 @@ def arrange(source, cache, work, out, title, artist):
     notes = fusion.screen(fusion.decode(p, v), bands)
     bpm, offset = detection.locate(source, stem, notes, p)
     meta = (bpm, offset, len(stem) / rate, title, artist)
-    confirmed = list(fusion.confirm(notes, detection.detect(bands)))
+    wide = fusion.screen(fusion.decode(wide_p, wide_v), bands)
+    confirmed = fusion.recover(fusion.confirm(notes, detection.detect(bands)), wide, bpm)
     predicted = fusion.score([n for n in notes if n[3] >= 0.5], *meta)
     combined = fusion.score(fusion.widen(confirmed), *meta)
     print(f"{bpm:g} BPM - {len(combined['barStartSec'])} bars - 4/4", flush=True)

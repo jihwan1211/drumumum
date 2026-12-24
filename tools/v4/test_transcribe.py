@@ -14,7 +14,7 @@ from arranger import contours, tie_break_hands
 from detection import downbeat, tempo
 
 import levels
-from fusion import confirm, decode, score, screen, widen
+from fusion import confirm, decode, recover, score, screen, widen
 from transcribe import (
     CACHE_FILES,
     REPO,
@@ -180,6 +180,23 @@ class Levels(unittest.TestCase):
 
 
 class Rides(unittest.TestCase):
+    """At 120 BPM a bar lasts two seconds and an eighth note 0.25."""
+
+    def test_rides_missing_from_the_drum_stem_are_added(self):
+        wide = [(i / 4, 42 if i in (3, 5) else 51, 40, 0.6) for i in range(16)]
+        kick, hat = (0.0, 36, 90, 1), (0.75, 42, 60, 0.9)
+        self.assertEqual(
+            recover([kick, hat], wide, 120),
+            sorted([kick, hat] + [(i / 4, 51, 40, 0.6) for i in range(16) if i != 3]),
+        )
+
+    def test_a_few_rides_or_a_hat_groove_add_nothing(self):
+        few = [(i / 4, 51, 40, 0.6) for i in range(5)]
+        groove = [(i / 8, 51 if i % 5 == 0 else 42, 40, 0.6) for i in range(64)]
+        for wide in (few, groove, []):
+            with self.subTest(notes=len(wide)):
+                self.assertEqual(recover([], wide, 120), [])
+
     def test_every_level_keeps_the_ride_passage_and_the_hat_passage(self):
         """Four bars at 120 BPM. Eighths on the ride for two bars, then on the hi-hat."""
         p = np.zeros((400, 61))
@@ -191,7 +208,7 @@ class Rides(unittest.TestCase):
         with TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "cache/dettato").mkdir(parents=True)
-            np.savez(root / "cache/dettato/output.npz", p=p, v=p)
+            np.savez(root / "cache/dettato/output.npz", p=p, v=p, wide_p=p, wide_v=p)
             np.save(root / "cache/bands.npy", np.full((8 * 300 + 1, 20), 0.01))
             sf.write(root / "cache/drums.wav", np.zeros((8 * audio.RATE, 2)), audio.RATE)
             with patch("transcribe.detection.locate", return_value=(120, 0)):
@@ -234,6 +251,7 @@ class LocalIO(unittest.TestCase):
         write(
             folder / "analysis.json",
             {
+                "format": audio.FORMAT,
                 "files": files,
                 "sampleRate": audio.RATE,
                 "demucs": audio.DEMUCS_SHA,
@@ -243,11 +261,16 @@ class LocalIO(unittest.TestCase):
         )
         validate_cache(folder, self.source)
         self.source.write_bytes(b"different")
-        with self.assertRaisesRegex(ValueError, "source or models"):
+        with self.assertRaisesRegex(ValueError, "source, models"):
             validate_cache(folder, self.source)
         self.source.write_bytes(b"test placeholder")
         (folder / CACHE_FILES[-1]).write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "Cache file changed"):
+            validate_cache(folder, self.source)
+        report = json.loads((folder / "analysis.json").read_text("utf8"))
+        del report["format"]
+        (folder / "analysis.json").write_text(json.dumps(report), "utf8")
+        with self.assertRaisesRegex(ValueError, "format"):
             validate_cache(folder, self.source)
 
     def test_move_waits_for_a_scanner_to_release_the_folder(self):

@@ -96,6 +96,37 @@ def confirm(notes, heard):
             yield note
 
 
+def recover(notes, wide, bpm):
+    """Add the rides that the separator left in the stem of other instruments.
+
+    `wide` holds the notes heard with that stem mixed in. Guitars and keys can pass for a
+    ride there, so a stroke counts only next to a bar full of rides. In such a passage a
+    hi-hat that the drum stem lacks is one more stroke of the same hand.
+    """
+
+    def times(group, codes):
+        return np.array([n[0] for n in group if CODES[n[1]] in codes])
+
+    def count(group, start, end):
+        return np.sum((group > start) & (group < end))
+
+    notes = list(notes)
+    bar, half = 240 / bpm, 7.5 / bpm
+    played, rides = times(notes, "HOCD"), times(wide, "D")
+    # The model often hears one ride stroke as a hi-hat too.
+    hats = np.array([t for t in times(wide, "H") if not count(rides, t - half, t + half)])
+    found = []
+    for t, key, v, p in wide:
+        passage = any(
+            count(rides, *span) >= 6 and count(rides, *span) > count(hats, *span)
+            for span in ((t - bar - 0.01, t + 0.01), (t - 0.01, t + bar + 0.01))
+        )
+        missing = CODES[key] == "H" and not count(played, t - half, t + half)
+        if passage and (CODES[key] == "D" or missing):
+            found.append((t, 51, v, p))
+    return sorted(notes + found)
+
+
 def score(notes, bpm, offset, duration, title, artist):
     """Place notes on the 16th grid, keeping the likeliest one per family and slot."""
     step = 15 / bpm
